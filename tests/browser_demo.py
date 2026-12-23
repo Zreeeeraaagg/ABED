@@ -19,7 +19,7 @@ def run(url, cert_spki=None):
             expect(page.locator("#load")).to_be_enabled()
             page.locator("#share").check()
             expect(page.locator("#sharing")).to_contain_text("Connected")
-            page.locator("#policy").select_option("manual")
+            page.locator("#policy").select_option("legacy")
             return page
 
         def load(page, source):

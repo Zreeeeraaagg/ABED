@@ -1,3 +1,4 @@
+import {serveChannel} from "./sdk/channel.js";
 import {connect,reserve} from "./sdk/control.js";
 function waitFor(target, name, timeout, test = () => true, signal, send) {
   return new Promise((resolve, reject) => {
@@ -77,7 +78,10 @@ export class PeerNetwork {
   }
 
   close(pc) {
-    clearTimeout(this.links.get(pc));
+    if(!this.links.has(pc))return;
+    const entry=this.links.get(pc);
+    clearTimeout(entry?.idle);
+    clearTimeout(entry?.total);
     this.links.delete(pc);
     pc.close();
   }
@@ -94,67 +98,54 @@ export class PeerNetwork {
     for (const pc of this.links.keys()) this.close(pc);
   }
 
-  async serve(offer,ws) {
-    const pc = this.connection();
-    const refresh = () => {
-      clearTimeout(this.links.get(pc));
-      this.links.set(pc,setTimeout(() => this.close(pc),30000));
+  progress(pc){
+    const state=this.links.get(pc);
+    if(!state)return;
+    clearTimeout(state.idle);
+    state.idle=setTimeout(()=>this.close(pc),1800);
+  }
+  async serve(offer,ws){
+    const pc=this.connection();
+    this.links.set(pc,{total:setTimeout(()=>this.close(pc),this.manifest.size>1048576?60000:15000)});
+    this.progress(pc);
+    pc.ondatachannel=({channel})=>{
+      pc.ondatachannel=()=>this.close(pc);
+      serveChannel(this,pc,channel,offer);
     };
-    refresh();
-    pc.ondatachannel = ({channel}) => {
-      channel.onclose = () => this.close(pc);
-      let busy = false;
-      channel.onmessage = async ({data}) => {
-        const file = this.getFile();
-        const i = Number(data);
-        if (busy || !file || typeof data !== "string" || !Number.isInteger(i) ||
-            i < 0 || i >= this.manifest.chunks.length) {
-          this.close(pc);
-          return;
-        }
-        busy = true;
-        try {
-          const start = i * this.manifest.chunk_size;
-          const bytes = await file.slice(start,start + this.manifest.chunk_size).arrayBuffer();
-          if (ws !== this.ws || file !== this.getFile() || !this.links.has(pc)) return;
-          refresh();
-          channel.send(bytes);
-        } catch { this.close(pc); }
-        finally { busy = false; }
-      };
-    };
-    try {
+    try{
       await pc.setRemoteDescription({type:"offer",sdp:offer.sdp});
-      const sdp = await localSDP(pc,await pc.createAnswer());
-      ws.send(JSON.stringify({...offer,type:"ANSWER",sdp}));
-    } catch (error) { this.close(pc); throw error; }
+      const sdp=await localSDP(pc,await pc.createAnswer());
+      if(ws===this.ws && this.links.has(pc))ws.send(JSON.stringify({...offer,type:"ANSWER",sdp}));
+    }catch{this.close(pc);}
   }
 
-  async receive(accept,signal,peers,id) {
-    const ws=this.ws;
-    if(!peers.length||ws?.readyState!==1)return;
-    const pc=this.connection();
-    const cancel=()=>this.close(pc);
+  async open(peer,id,signal,until){
+    signal.throwIfAborted();
+    const ws=this.ws,pc=this.connection();
+    const abort=new AbortController();
+    const die=()=>{abort.abort();this.close(pc);};
+    const setup=setTimeout(die,Math.max(0,until-performance.now()));
+    signal.addEventListener("abort",die,{once:true});
     let lease;
-    signal.addEventListener("abort",cancel,{once:true});
-    try {
-      lease=await reserve(this,peers[0],id,cancel);
-      signal.throwIfAborted();
-      const channel=pc.createDataChannel("abed-public");
+    try{
+      lease=await reserve(this,peer,id,die);
+      abort.signal.throwIfAborted();
+      const channel=pc.createDataChannel("abed.v1",{ordered:true});
       channel.binaryType="arraybuffer";
-      const sdp=await localSDP(pc,await pc.createOffer(),signal);
-      const reply=await this.message("ANSWER",1500,signal,()=>
+      const sdp=await localSDP(pc,await pc.createOffer(),abort.signal);
+      const answer=await this.message("ANSWER",750,abort.signal,()=>
         ws.send(JSON.stringify({type:"OFFER",...lease,sdp})),lease.lease_id);
-      await pc.setRemoteDescription({type:"answer",sdp:reply.sdp});
-      if(channel.readyState!=="open")await waitFor(channel,"open",1000,undefined,signal);
-      for(let i=0;i<this.manifest.chunks.length;i++) {
-        const msg=await waitFor(channel,"message",1000,undefined,signal,()=>channel.send(String(i)));
-        await accept(i,msg.data);
-      }
-    } finally {
-      signal.removeEventListener("abort",cancel);
-      this.close(pc);
-      await lease?.release();
+      await pc.setRemoteDescription({type:"answer",sdp:answer.sdp});
+      if(channel.readyState!=="open")await waitFor(channel,"open",750,undefined,abort.signal);
+      abort.signal.throwIfAborted();
+      return {pc,channel,lease,close:()=>{die();return lease.release();}};
+    }catch(error){
+      die();
+      lease?.release();
+      throw error;
+    }finally{
+      clearTimeout(setup);
+      signal.removeEventListener("abort",die);
     }
   }
 }

@@ -8,5 +8,5 @@ if not exist "%PY%" (
  pause
  exit /b 1
 )
-"%PY%" labstack.py 8033
+"%PY%" labstack.py 8034
 if errorlevel 1 pause

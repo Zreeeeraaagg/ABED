@@ -11,11 +11,11 @@ export function validateManifest(input, rid) {
   if (!resources.has(rid) || input?.schema !== 1 || input.rid !== rid ||
       input.mime !== resources.get(rid) || !hash(input.version) ||
       !Number.isSafeInteger(input.size) || input.size < 0 || input.size > LIMIT ||
-      input.chunk_size !== CHUNK || !Array.isArray(input.chunks) ||
-      input.chunks.length !== Math.ceil(input.size / CHUNK) ||
+      ![CHUNK,8192].includes(input.chunk_size) || !Array.isArray(input.chunks) ||
+      input.chunks.length !== Math.ceil(input.size / input.chunk_size) ||
       !Array.from(input.chunks).every(hash)) throw Error("Invalid resource manifest");
   return Object.freeze({rid, schema:1, mime:input.mime, version:input.version,
-    size:input.size, chunk_size:CHUNK, chunks:Object.freeze(input.chunks.slice())});
+    size:input.size, chunk_size:input.chunk_size, chunks:Object.freeze(input.chunks.slice())});
 }
 
 export async function digest(bytes) {
@@ -61,7 +61,7 @@ export async function verifyWhole(m, bytes) {
 export function chunkLength(m, index) {
   if (!Number.isSafeInteger(index) || index < 0 || index >= m.chunks.length)
     throw RangeError("Invalid chunk index");
-  return Math.min(CHUNK, m.size - index * CHUNK);
+  return Math.min(m.chunk_size, m.size - index * m.chunk_size);
 }
 
 const MISSING = 0, IN_FLIGHT = 1, HASHING = 2, VERIFIED = 3;
@@ -85,6 +85,7 @@ export class Assembler {
     this.#hash = hashChunk;
   }
 
+  discard(n) { this.#counts.discarded+=n; }
   get counts() { return {...this.#counts}; }
   get committed() { return this.#completed; }
   get peakHashBytes() { return this.#peak; }
@@ -136,7 +137,7 @@ export class Assembler {
       return discard("corrupt");
     }
     // No await between the generation check and the write.
-    this.#bytes.set(new Uint8Array(copy), i * CHUNK);
+    this.#bytes.set(new Uint8Array(copy), i * this.m.chunk_size);
     this.#state[i] = VERIFIED;
     this.#completed++;
     this.#counts[source] += length;

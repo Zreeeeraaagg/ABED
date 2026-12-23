@@ -11,7 +11,9 @@ import time
 
 from bench.fixtures import payload
 
-CHUNK = 4096
+CHUNK = int(os.environ.get("ABED_CHUNK", "4096"))
+if CHUNK not in (4096, 8192):
+    raise ValueError("Unsupported chunk geometry")
 LIMIT = 8 << 20
 DIGEST = re.compile("[0-9a-f]{64}")
 PUBLIC = {

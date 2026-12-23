@@ -1,7 +1,9 @@
+import {schedule} from "./scheduler.js";
+import {repair} from "./recovery.js";
 import {observe} from "./control.js";
 import {PeerNetwork} from "../peers.js";
 import {Events, headersFor} from "../events.js";
-import {Assembler, CHUNK, chunkLength, validateManifest, readBody} from "./integrity.js";
+import {Assembler, chunkLength, validateManifest, readBody} from "./integrity.js";
 import {VerifiedCache, cacheKey} from "./cache.js";
 
 export async function manifestFor(rid, signal) {
@@ -96,13 +98,14 @@ export class Delivery {
     this.#net = null;
   }
 
-  async load(rid, {policy="auto", consent=false, signal, progress, manual=false, deadlineMs=60000} = {}) {
-    if (!["auto","whole","chunks"].includes(policy) || !Number.isFinite(deadlineMs) || deadlineMs <= 0)
+  async load(rid, {policy="auto", consent=false, signal, progress, manual=false, credit=4, deadlineMs} = {}) {
+    if (![1,4,8].includes(credit) || !["auto","whole","chunks"].includes(policy) || (deadlineMs!==undefined && (!Number.isFinite(deadlineMs) || deadlineMs <= 0)))
       throw TypeError("Invalid policy or deadline");
     const event = this.events.start(rid, policy);
     const local = new AbortController();
     const cancel = () => local.abort(new DOMException("Delivery canceled","AbortError"));
-    const timer = setTimeout(() => local.abort(new DOMException("Deadline exceeded","TimeoutError")),deadlineMs);
+    const timeout=()=>local.abort(new DOMException("Deadline exceeded","TimeoutError"));
+    let timer=setTimeout(timeout,deadlineMs??15000);
     if (signal?.aborted) cancel();
     else signal?.addEventListener("abort",cancel,{once:true});
     const active = local.signal;
@@ -111,13 +114,17 @@ export class Delivery {
       const {value:m} = await subscribe(this.#reads,rid,
         task => manifestFor(rid,task.controller.signal),active,{});
       event.version = m.version;
+      if(deadlineMs===undefined && m.size>1048576){
+        clearTimeout(timer);
+        timer=setTimeout(timeout,Math.max(0,60000-(performance.now()-event.scheduled_ms)));
+      }
       const peer = consent && this.#net?.manifest.version === m.version && this.#net.manifest.rid === rid
         ? this.#net : null;
       const decision=observe(m,event.request_id,peer,Boolean(this.#cache.peek(m)));
       decision.then(d=>{if(peer && this.#net===peer) this.onDecision?.(d);});
-      const key = [cacheKey(m),policy,manual,peer ? this.#epoch : "private"].join(":");
+      const key = [cacheKey(m),policy,manual,credit,peer ? this.#epoch : "private"].join(":");
       const {value,task} = await subscribe(this.#transfers,key,
-        t => this.#transfer(t,m,policy,peer,event,decision,manual),active,{event,progress});
+        t => this.#transfer(t,m,policy,peer,event,decision,manual,credit),active,{event,progress});
       active.throwIfAborted();
       // Only one successful subscriber owns the accounting debit for this transfer.
       event.shared = Boolean(task.charged);
@@ -144,7 +151,7 @@ export class Delivery {
     return result;
   }
 
-  async #transfer(task,m,policy,net,owner,decision,manual) {
+  async #transfer(task,m,policy,net,owner,decision,manual,credit) {
     const signal = task.controller.signal;
     const auto = policy === "auto";
     if (auto) {
@@ -182,29 +189,39 @@ export class Delivery {
       const outcome = await assembled.acceptChunk(index,assembled.claim(index),data,source);
       signal.throwIfAborted();
       if (outcome !== "accepted") throw Error("Rejected " + outcome + " chunk");
+      notify();
+    };
+    const notify=()=>{
       const counts = assembled.counts;
       for (const member of task.members) {
         try { member.progress?.(counts.origin+counts.peer,m.size); } catch { /* Observer only. */ }
       }
     };
     let note = "";
+    const attempts=[];
+    const until=owner.scheduled_ms+750;
     try {
       if (auto && net && net === this.#net) {
         try {
           const result=await decision;
           signal.throwIfAborted();
           if(manual || result.mode==="assisted")
-            await net.receive((i,data)=>accept(i,data,"peer"),signal,result.peers,owner.request_id);
+            await schedule(net,assembled,result.peers,owner,
+              AbortSignal.any([signal,AbortSignal.timeout(m.size>1048576?45000:10000)]),
+              manual==="legacy"?1:credit,notify,until,attempts);
+          if(attempts.length && assembled.committed<m.chunks.length)note="Peer interrupted";
         }
         catch { signal.throwIfAborted(); note = "Peer interrupted"; }
       }
       signal.throwIfAborted();
-      if (policy === "whole" || (auto && (!manual || !net) && !assembled.committed)) {
+      if(auto && manual!=="legacy"){
+        await repair(assembled,owner,signal,accept,account);
+      }else if (policy==="whole" || (auto && !net)) {
         const file = await request("/v1/objects/"+m.version,m.size);
         account(file.byteLength);
         try {
           for (let i=0;i<m.chunks.length;++i)
-            await accept(i,file.subarray(i*CHUNK,(i+1)*CHUNK),"origin");
+            await accept(i,file.subarray(i*m.chunk_size,(i+1)*m.chunk_size),"origin");
         } finally { account(-file.byteLength); }
       } else {
         // Preserve the opted-in sequential regression, including its issued-GET counts.
@@ -222,10 +239,11 @@ export class Delivery {
       const bytes = {...assembled.counts,cache:0};
       const source = bytes.peer ? (bytes.origin ? "Peer + Origin" : "Peer") : "Origin";
       if (tier === "memory") note = (note ? note+" · " : "")+"Memory only";
-      return {blob,tier,source,bytes,note};
+      return {blob,tier,source,bytes,note,attempts};
     } finally {
       signal.removeEventListener("abort",stop);
       account(-m.size);
+      if(attempts.length)this.onAttempts?.(attempts);
       this.#peakHash = Math.max(this.#peakHash,assembled.peakHashBytes);
     }
   }

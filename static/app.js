@@ -4,11 +4,13 @@ const el = id => document.getElementById(id);
 const labels = {timetable:"Weekly timetable", notice:"Campus notice", sample1m:"1 MiB sample", sample8m:"8 MiB sample"};
 const fmt = n => n.toLocaleString() + " B";
 const history = [];
+const attempts=[];
 const run = crypto.randomUUID?.() ?? "insecure-context";
 const client = new Delivery(run, record, status => el("sharing").textContent = status);
 let current, view = 0, controller, url;
 el("run").textContent = "Run " + run.slice(0, 8);
 
+client.onAttempts=rows=>{attempts.unshift(...rows);attempts.length=Math.min(attempts.length,200);};
 client.onDecision=d=>el("candidates").textContent="Last lookup · "+d.peers.length+" candidates · "+d.peers.reduce((a,p)=>a+p.free,0)+" free slots";
 function record(event) {
   history.unshift(event);
@@ -27,7 +29,7 @@ function record(event) {
 }
 el("export").onclick = () => {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([history.slice().reverse().map(r => JSON.stringify(r)).join("\n") + "\n"],
+  link.href = URL.createObjectURL(new Blob([history.slice().reverse().concat(attempts.map(a=>({kind:"attempt",...a}))).map(r => JSON.stringify(r)).join("\n") + "\n"],
     {type:"application/x-ndjson"}));
   link.download = "delivery-" + run + ".jsonl";
   link.click();
@@ -144,7 +146,7 @@ el("share").onchange = async () => {
 };
 
 el("policy").onchange = () => {
-  el("hint").textContent = el("policy").value==="manual" ? "Enable sharing to try an eligible peer even in normal mode." : el("policy").value === "auto"
+  el("hint").textContent = ["manual","legacy"].includes(el("policy").value) ? "Enable sharing to try an eligible peer even in normal mode." : el("policy").value === "auto"
     ? "Use a verified local copy first, then a peer during a burst if sharing is on."
     : "Bypass browser and peer reads for this origin measurement.";
 };
@@ -155,13 +157,14 @@ el("load").onclick = async () => {
   controller = new AbortController();
   reset();
   el("source").textContent = "Loading";
+  el("load").textContent="Load again";
   el("detail").textContent = "Checking the selected version…";
   el("load").disabled = el("policy").disabled = true;
   el("cancel").hidden = false;
   showCache();
   try {
     const result = await client.load(current.rid, {
-      policy:el("policy").value==="manual"?"auto":el("policy").value,manual:el("policy").value==="manual", signal:controller.signal, consent:el("share").checked,
+      policy:["manual","legacy"].includes(el("policy").value)?"auto":el("policy").value,manual:el("policy").value==="legacy"?"legacy":el("policy").value==="manual", signal:controller.signal, consent:el("share").checked,
       progress:(n, total) => { if (view === token) el("progress").value = total ? n / total : 1; }
     });
     if (token !== view) return;
@@ -193,6 +196,7 @@ el("load").onclick = async () => {
     if (token !== view) return;
     el("source").textContent = err.name === "AbortError" ? "Canceled" : "Failed";
     el("source").dataset.state = "failed";
+    el("load").textContent="Retry download";
     el("detail").textContent = err.name === "AbortError" ? "Delivery canceled." : err.message;
   } finally {
     if (token === view) {
