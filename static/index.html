@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ABED · Origin lab</title>
+  <title>ABED · Verified cache</title>
   <link rel="stylesheet" href="/static/style.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
 <header><div class="wrap mast">
   <div class="brand"><i aria-hidden="true"></i>ABED</div>
-  <span>Campus delivery lab</span><b class="badge">Day 01 · Origin</b>
+  <span>Campus delivery lab</span><b class="badge">Day 02 · Verified cache</b>
 </div></header>
 <main class="wrap">
   <div class="heading"><div><h1>Resource delivery</h1><p>Choose a public file and trace how it reaches this browser.</p></div>
@@ -47,6 +47,11 @@
     <progress id="progress" max="1" value="0" aria-label="Verified bytes"></progress>
     <p id="detail">Load a resource to verify its contents.</p>
     <div class="stats"><div>Origin<strong id="origin">—</strong></div><div>Peer<strong id="peer">—</strong></div><div>Cache<strong id="cache">—</strong></div><div>Duration<strong id="elapsed">—</strong></div></div>
+  </section>
+  <section class="card cache-panel">
+    <div class="split"><h2>Verified cache</h2><button id="release" disabled>Release memory</button></div>
+    <div class="stats"><div>Last read or write<strong id="tier">—</strong></div><div>Files in memory<strong id="entries">0 / 2</strong></div><div>Retained bytes<strong id="retained">0 B</strong></div><div>Discarded bytes<strong id="waste">—</strong></div></div>
+    <p class="hint">The tab retains up to 16 MiB. Releasing memory closes the preview link and stops serving the file. Verified browser storage stays available.</p>
   </section>
   <section class="card log">
     <div class="split"><h2>Session history</h2><button id="export" disabled>Export JSONL</button></div>

@@ -15,7 +15,7 @@ export class Events {
     const data = Object.freeze({...event});
     fetch("/v1/events", {method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify(data), keepalive:true}).catch(() => {});
-    this.report?.(data);
+    try { this.report?.(data); } catch { /* A UI observer cannot change a verified result. */ }
     return data;
   }
 }

@@ -163,10 +163,43 @@ small{{color:#516879}}svg{{width:100%;background:#f3f8f8}}li{{margin-bottom:5px}
             + "".join("<li>" + escape(i["case"]) + "</li>" for i in checks)
             + "</ul></details></article>",
         ]
-        if (latest / "soak-run.txt").exists() and "PASS " in (
-            latest / "soak-run.txt"
-        ).read_text():
-            series = max(latest.glob("soak-*.jsonl"), key=lambda p: p.stat().st_size)
+        if (latest / "pilot-summary.json").exists():
+            results = read(latest / "pilot-summary.json")
+            content += [
+                "<article><h2>Paired delivery pilot</h2>",
+                "<p>Thirty blocks per resource on a local origin. Each block randomized the order of two manual policies and an automatic sequence of a cold miss, memory hit and post-reload storage hit. Times include checking the current manifest. The storage case begins after reload. This pilot ran alongside other local tests.</p>",
+                table(
+                    ["File", "Delivery", "GETs", "Asset bytes", "Median ms", "p95 ms"],
+                    [
+                        [
+                            row["rid"],
+                            row["arm"],
+                            row["gets_per_load"],
+                            row["origin_bytes_per_load"],
+                            row["median_ms"],
+                            row["p95_ms"],
+                        ]
+                        for row in results
+                    ],
+                ),
+                "<p>"
+                + link(latest / "pilot.jsonl", "All 300 terminal results")
+                + " · "
+                + link(latest / "pilot-summary.json", "Summary")
+                + "</p></article>",
+            ]
+        complete = []
+        for candidate in sorted(latest.glob("soak-*.jsonl")):
+            lines = candidate.read_text().splitlines()
+            if not lines or not lines[-1].endswith("}"):
+                continue
+            if json.loads(lines[-1])["elapsed"] < 7200:
+                continue
+            result = candidate.with_suffix(".txt")
+            if result.exists() and "PASS " in result.read_text():
+                complete.append((candidate, result))
+        if complete:
+            series, success = complete[-1]
             trace = [json.loads(r) for r in series.read_text().splitlines()]
             assert trace[-1]["elapsed"] >= 7200
             content += [
@@ -179,7 +212,7 @@ small{{color:#516879}}svg{{width:100%;background:#f3f8f8}}li{{margin-bottom:5px}
                 "<p>"
                 + link(series, "Raw cycle records")
                 + " · "
-                + link(latest / "soak-run.txt", "Run result")
+                + link(success, "Run result")
                 + "</p></article>",
             ]
     content += [

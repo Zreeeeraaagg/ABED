@@ -13,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import ValidationError
 from abed.catalog import Catalog, DIGEST
 from abed.origin import serve
-from abed.telemetry import Ledger, Result
+from abed.telemetry import Ledger, Result, Observation
 
 ROOT = Path(__file__).resolve().parent
 
@@ -75,6 +75,15 @@ def create_app(runtime=None, assets=ROOT / "assets"):
     @app.get("/assets/{version}/{index}")
     def chunk(version: str, index: int, request: Request):
         return serve(catalog, app.state.ledger, request, version, index)
+
+    @app.post("/v1/loads")
+    async def observe(body: Observation):
+        # Day 2 observation stub. No automatic peer selection until Day 3.
+        try:
+            catalog.object(body.version)
+        except KeyError:
+            raise HTTPException(404, "Unknown version") from None
+        return {"mode": "normal", "mode_epoch": 0, "window_count": 0, "peers": []}
 
     @app.post("/v1/events")
     async def terminal(request: Request):

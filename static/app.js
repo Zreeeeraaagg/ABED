@@ -1,4 +1,4 @@
-import {Delivery, manifestFor} from "./delivery.js";
+import {Delivery, manifestFor} from "./sdk/client.js";
 
 const el = id => document.getElementById(id);
 const labels = {timetable:"Weekly timetable", notice:"Campus notice", sample1m:"1 MiB sample", sample8m:"8 MiB sample"};
@@ -48,6 +48,20 @@ async function metrics() {
   }
 }
 
+function showCache() {
+  const d = client.diagnostics();
+  el("entries").textContent = d.entries + " / 2";
+  el("retained").textContent = fmt(d.retainedBytes);
+  el("release").disabled = !d.entries || !el("cancel").hidden;
+}
+el("release").onclick = () => {
+  client.clearMemory();
+  reset();
+  el("detail").textContent = "Memory released. Load again to check browser storage.";
+  showCache();
+  metrics();
+};
+
 function clearLink() {
   el("open").hidden = true;
   el("open").removeAttribute("href");
@@ -60,7 +74,7 @@ function reset() {
   el("progress").value = 0;
   el("source").textContent = "Ready";
   el("source").dataset.state = "";
-  for (const name of ["origin", "peer", "cache", "elapsed"]) el(name).textContent = "—";
+  for (const name of ["origin", "peer", "cache", "elapsed", "waste", "tier"]) el(name).textContent = "—";
 }
 
 function describe(m) {
@@ -91,6 +105,7 @@ async function select() {
     const manifest = await manifestFor(el("resource").value);
     if (token !== view) return;
     describe(manifest);
+    showCache();
     el("detail").textContent = "Load a resource to verify its contents.";
     el("share").disabled = !window.RTCPeerConnection;
     if (el("share").disabled) el("sharing").textContent = "WebRTC unavailable · origin and cache enabled";
@@ -134,6 +149,7 @@ el("load").onclick = async () => {
   el("detail").textContent = "Checking the selected version…";
   el("load").disabled = el("policy").disabled = true;
   el("cancel").hidden = false;
+  showCache();
   try {
     const result = await client.load(current.rid, {
       policy:el("policy").value, signal:controller.signal, consent:el("share").checked,
@@ -160,8 +176,10 @@ el("load").onclick = async () => {
     el("source").textContent = event.source;
     el("detail").textContent = "SHA-256 verified" + (note ? " · " + note : "") + " · Request " + event.request_id.slice(0,8);
     el("elapsed").textContent = Math.round(event.elapsed_ms) + " ms";
-    for (const name of ["origin","peer","cache"]) el(name).textContent = fmt(event[name]);
+    for (const name of ["origin","peer","cache"]) el(name).textContent = fmt(result.bytes[name]);
     el("progress").value = 1;
+    el("tier").textContent = result.tier === "memory" ? "Tab memory" : "Cache Storage";
+    el("waste").textContent = fmt(result.bytes.discarded);
   } catch (err) {
     if (token !== view) return;
     el("source").textContent = err.name === "AbortError" ? "Canceled" : "Failed";
@@ -171,6 +189,7 @@ el("load").onclick = async () => {
     if (token === view) {
       el("load").disabled = el("policy").disabled = false;
       el("cancel").hidden = true;
+      showCache();
       metrics();
     }
   }

@@ -14,7 +14,17 @@ Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,96}$")]
 ByteCount = Annotated[int, Field(ge=0, le=1 << 30)]
 
 
+class Observation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    request_id: Identifier
+    rid: Literal["notice", "timetable", "sample1m", "sample8m"]
+    version: str = Field(pattern="^[0-9a-f]{64}$")
+    consent: bool
+    cache_state: Literal["memory", "unknown"]
+
+
 class Result(BaseModel):
+    shared: bool = False
     model_config = ConfigDict(extra="forbid", strict=True)
     run_id: Identifier
     request_id: Identifier

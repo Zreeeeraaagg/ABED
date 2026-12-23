@@ -1,29 +1,38 @@
-// Signaling carries session descriptions. File data travels over the RTC channel.
-function waitFor(target, event, timeout, accept = () => true) {
+// One version per consenting tab. Discovery stays manual until Day 3.
+function waitFor(target, name, timeout, test = () => true, signal, send) {
   return new Promise((resolve, reject) => {
-    function finish(error, value) {
+    signal?.throwIfAborted();
+    const timer = setTimeout(() => finish(Error("Peer timeout")), timeout);
+    const arrived = event => {
+      try { if (test(event)) finish(null,event); }
+      catch (error) { finish(error); }
+    };
+    const closed = () => finish(Error("Channel closed"));
+    const aborted = () => finish(signal.reason);
+    function finish(error,value) {
       clearTimeout(timer);
-      target.removeEventListener(event, arrived);
-      target.removeEventListener("close", closed);
-      target.removeEventListener("error", closed);
+      target.removeEventListener(name,arrived);
+      target.removeEventListener("close",closed);
+      target.removeEventListener("error",closed);
+      signal?.removeEventListener("abort",aborted);
       if (error) reject(error);
       else resolve(value);
     }
-    function arrived(e) { if (accept(e)) finish(null, e); }
-    function closed() { finish(new Error("Connection closed")); }
-    const timer = setTimeout(() => finish(new Error("Peer timed out")), timeout);
-    target.addEventListener(event, arrived);
-    target.addEventListener("close", closed);
-    target.addEventListener("error", closed);
+    target.addEventListener(name,arrived);
+    target.addEventListener("close",closed);
+    target.addEventListener("error",closed);
+    signal?.addEventListener("abort",aborted,{once:true});
+    try { send?.(); } catch (error) { finish(error); }
   });
 }
 
-async function localSDP(pc, description) {
+async function localSDP(pc, description, signal) {
   await pc.setLocalDescription(description);
   if (pc.iceGatheringState !== "complete") {
-    await waitFor(pc, "icegatheringstatechange", 2500,
-      () => pc.iceGatheringState === "complete").catch(() => {});
+    await waitFor(pc,"icegatheringstatechange",2500,
+      () => pc.iceGatheringState === "complete",signal).catch(() => {});
   }
+  signal?.throwIfAborted();
   return pc.localDescription.sdp;
 }
 
@@ -32,11 +41,11 @@ export class PeerNetwork {
     this.manifest = manifest;
     this.getFile = getFile;
     this.onStatus = onStatus;
-    this.links = new Set();
+    this.links = new Map();
   }
   async join() {
-    if (!window.RTCPeerConnection) throw new Error("WebRTC unavailable");
-    const ws = new WebSocket(location.origin.replace(/^http/, "ws") + "/signal");
+    if (!window.RTCPeerConnection) throw Error("WebRTC unavailable");
+    const ws = new WebSocket(location.origin.replace(/^http/,"ws") + "/signal");
     this.ws = ws;
     ws.addEventListener("close", () => {
       if (this.ws !== ws) return;
@@ -45,84 +54,114 @@ export class PeerNetwork {
     });
     ws.addEventListener("message", e => {
       const msg = JSON.parse(e.data);
-      if (msg.type === "offer" && this.links.size < 4 && this.getFile()) {
-        this.serve(msg, ws).catch(() => {});
-      }
+      if (this.ws === ws && msg.type === "offer" && this.links.size < 4 && this.getFile())
+        this.serve(msg,ws).catch(() => {});
     });
-    await this.message("ready", 5000);
+    await this.message("ready",5000);
     this.advertise();
   }
-  message(type, timeout, from) {
-    return waitFor(this.ws, "message", timeout, e => {
-      const m = JSON.parse(e.data);
-      return m.type === type && (!from || from === m.from);
-    }).then(e => JSON.parse(e.data));
+
+  message(type,timeout,signal,send,from) {
+    return waitFor(this.ws,"message",timeout,event => {
+      const msg = JSON.parse(event.data);
+      return msg.type === type && (!from || msg.from === from);
+    },signal,send).then(event => JSON.parse(event.data));
   }
+
   advertise() {
     if (this.ws?.readyState !== WebSocket.OPEN) return;
-    const file = this.getFile();
-    if (file) this.ws.send(JSON.stringify({type:"have", version:this.manifest.version}));
-    this.onStatus(file ? "Sharing this resource" : "Connected · waiting for a file");
+    const has = Boolean(this.getFile());
+    if (has) this.ws.send(JSON.stringify({type:"have",version:this.manifest.version}));
+    this.onStatus(has ? "Sharing this resource" : "Connected · waiting for a file");
   }
+
+  withdraw() {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({type:"withdraw"}));
+      this.onStatus("Connected · file evicted");
+    }
+    for (const pc of this.links.keys()) this.close(pc);
+  }
+
   connection() {
-    const pc = new RTCPeerConnection({iceServers: []});
-    this.links.add(pc);
+    const pc = new RTCPeerConnection({iceServers:[]});
+    this.links.set(pc,null);
     return pc;
   }
+
   close(pc) {
-    pc.close();
+    clearTimeout(this.links.get(pc));
     this.links.delete(pc);
+    pc.close();
   }
+
   leave() {
     const ws = this.ws;
     this.ws = null;
     ws?.close();
-    for (const pc of this.links) this.close(pc);
+    for (const pc of this.links.keys()) this.close(pc);
   }
-  async serve(offer, ws) {
+
+  async serve(offer,ws) {
     const pc = this.connection();
-    const timer = setTimeout(() => this.close(pc), 30000);
-    function cleanup() { clearTimeout(timer); }
+    const refresh = () => {
+      clearTimeout(this.links.get(pc));
+      this.links.set(pc,setTimeout(() => this.close(pc),30000));
+    };
+    refresh();
     pc.ondatachannel = ({channel}) => {
-      channel.onclose = () => { cleanup(); this.close(pc); };
-      channel.onmessage = ({data}) => {
-        const index = Number(data);
+      channel.onclose = () => this.close(pc);
+      let busy = false;
+      channel.onmessage = async ({data}) => {
         const file = this.getFile();
-        if (!file || !Number.isInteger(index) || index < 0 || index >= this.manifest.chunks.length) {
-          channel.close();
+        const i = Number(data);
+        if (busy || !file || typeof data !== "string" || !Number.isInteger(i) ||
+            i < 0 || i >= this.manifest.chunks.length) {
+          this.close(pc);
           return;
         }
-        const start = index * this.manifest.chunk_size;
-        channel.send(file.slice(start, start + this.manifest.chunk_size));
+        busy = true;
+        try {
+          const start = i * this.manifest.chunk_size;
+          const bytes = await file.slice(start,start + this.manifest.chunk_size).arrayBuffer();
+          if (ws !== this.ws || file !== this.getFile() || !this.links.has(pc)) return;
+          refresh();
+          channel.send(bytes);
+        } catch { this.close(pc); }
+        finally { busy = false; }
       };
     };
     try {
-      await pc.setRemoteDescription({type:"offer", sdp:offer.sdp});
-      const sdp = await localSDP(pc, await pc.createAnswer());
-      ws.send(JSON.stringify({type:"answer", version:this.manifest.version, to:offer.from, sdp}));
-    } catch (error) { cleanup(); this.close(pc); throw error; }
+      await pc.setRemoteDescription({type:"offer",sdp:offer.sdp});
+      const sdp = await localSDP(pc,await pc.createAnswer());
+      ws.send(JSON.stringify({type:"answer",version:this.manifest.version,to:offer.from,sdp}));
+    } catch (error) { this.close(pc); throw error; }
   }
-  async receive(acceptChunk) {
-    if (this.ws?.readyState !== WebSocket.OPEN) return;
-    const found = this.message("found", 1500);
-    this.ws.send(JSON.stringify({type:"find", version:this.manifest.version}));
-    const {id} = await found;
-    if (!id) return;
+
+  async receive(accept,signal) {
+    const ws = this.ws;
+    if (ws?.readyState !== WebSocket.OPEN) return;
+    const version = this.manifest.version;
+    const {id} = await this.message("found",1500,signal,() => ws.send(JSON.stringify({type:"find",version})));
+    if (!id || this.ws !== ws) return;
     const pc = this.connection();
+    const cancel = () => this.close(pc);
+    signal.addEventListener("abort",cancel,{once:true});
     try {
-      const channel = pc.createDataChannel("timetable");
+      const channel = pc.createDataChannel("abed-public");
       channel.binaryType = "arraybuffer";
-      const sdp = await localSDP(pc, await pc.createOffer());
-      const reply = this.message("answer", 6000, id);
-      this.ws.send(JSON.stringify({type:"offer", version:this.manifest.version, to:id, sdp}));
-      const answer = await reply;
-      await pc.setRemoteDescription({type:"answer", sdp:answer.sdp});
-      if (channel.readyState !== "open") await waitFor(channel, "open", 4500);
-      for (let i = 0; i < this.manifest.chunks.length; i++) {
-        const next = waitFor(channel, "message", 2000);
-        channel.send(String(i));
-        await acceptChunk(i, (await next).data);
+      const sdp = await localSDP(pc,await pc.createOffer(),signal);
+      const reply = await this.message("answer",6000,signal,() =>
+        ws.send(JSON.stringify({type:"offer",version,to:id,sdp})),id);
+      await pc.setRemoteDescription({type:"answer",sdp:reply.sdp});
+      if (channel.readyState !== "open") await waitFor(channel,"open",4500,undefined,signal);
+      for (let i=0; i<this.manifest.chunks.length; ++i) {
+        const msg = await waitFor(channel,"message",2000,undefined,signal,() => channel.send(String(i)));
+        await accept(i,msg.data);
       }
-    } finally { this.close(pc); }
+    } finally {
+      signal.removeEventListener("abort",cancel);
+      this.close(pc);
+    }
   }
 }
