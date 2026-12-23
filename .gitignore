@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.local/
+.runtime/
+*.pyc
+*.key
+*.pem
+.env
+.env.*
+*.cer
+*.pfx
+*.log
+.ruff_cache/
+.pytest_cache/
+reports/**/*
+!reports/day*/
+!reports/day*/.gitkeep

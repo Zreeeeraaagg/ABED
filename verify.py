@@ -1,0 +1,39 @@
+"""Reproduce this checkpoint's evidence in reports/ using disposable origins."""
+
+from pathlib import Path
+import os
+import subprocess
+import sys
+import time
+
+root = Path(__file__).parent.resolve()
+day2 = (root / "tests/browser_cache.py").exists()
+out = root / "reports" / ("day02" if day2 else "day01")
+out.mkdir(parents=True, exist_ok=True)
+tasks = [
+    ("tests", ["-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"]),
+    ("legacy", ["tests/lab.py"]),
+    ("comparison", ["tests/browser_origin.py"]),
+    ("workload", ["-m", "bench.run"]),
+]
+if day2:
+    tasks.append(("browser", ["tests/browser_cache.py"]))
+    tasks.append(("edges", ["tests/browser_edges.py"]))
+tasks.append(("report", ["-m", "tools.report"]))
+for label, command in tasks:
+    start = time.monotonic()
+    print("Running", label, flush=True)
+    proc = subprocess.run(
+        [sys.executable, *command],
+        cwd=root,
+        env={**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1"},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf8",
+        timeout=600,
+    )
+    (out / (label + ".txt")).write_text(proc.stdout, encoding="utf-8")
+    if proc.returncode:
+        print(proc.stdout)
+        raise SystemExit(proc.returncode)
+    print(f"PASS {label} ({time.monotonic() - start:.1f}s)", flush=True)

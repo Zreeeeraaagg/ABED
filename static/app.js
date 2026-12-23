@@ -1,0 +1,192 @@
+import {Delivery, manifestFor} from "./delivery.js";
+
+const el = id => document.getElementById(id);
+const labels = {timetable:"Weekly timetable", notice:"Campus notice", sample1m:"1 MiB sample", sample8m:"8 MiB sample"};
+const fmt = n => n.toLocaleString() + " B";
+const history = [];
+const run = crypto.randomUUID?.() ?? "insecure-context";
+const client = new Delivery(run, record, status => el("sharing").textContent = status);
+let current, view = 0, controller, url;
+el("run").textContent = "Run " + run.slice(0, 8);
+
+function record(event) {
+  history.unshift(event);
+  if (history.length > 200) history.pop();
+  el("empty").hidden = true;
+  el("export").disabled = false;
+  const row = document.createElement("li");
+  for (const text of [labels[event.rid], event.policy, event.outcome === "ok" ? event.source : event.outcome,
+      Math.round(event.elapsed_ms) + " ms", event.request_id.slice(0, 8)]) {
+    const span = document.createElement("span");
+    span.textContent = text;
+    row.append(span);
+  }
+  el("history").prepend(row);
+  if (el("history").children.length > 8) el("history").lastChild.remove();
+}
+el("export").onclick = () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([history.slice().reverse().map(r => JSON.stringify(r)).join("\n") + "\n"],
+    {type:"application/x-ndjson"}));
+  link.download = "delivery-" + run + ".jsonl";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+
+async function metrics() {
+  try {
+    const res = await fetch("/api/metrics", {cache:"no-store"});
+    const data = await res.json();
+    el("total").textContent = fmt(data.origin_bytes);
+    el("holders").textContent = data.holders;
+    el("gets").textContent = data.origin_requests;
+    el("health").textContent = data.log_errors ? "Logging unavailable" : "Origin online";
+    el("health").className = data.log_errors ? "" : "ok";
+  } catch {
+    el("health").textContent = "Origin offline";
+    el("health").className = "";
+  }
+}
+
+function clearLink() {
+  el("open").hidden = true;
+  el("open").removeAttribute("href");
+  if (url) URL.revokeObjectURL(url);
+  url = null;
+}
+
+function reset() {
+  clearLink();
+  el("progress").value = 0;
+  el("source").textContent = "Ready";
+  el("source").dataset.state = "";
+  for (const name of ["origin", "peer", "cache", "elapsed"]) el(name).textContent = "—";
+}
+
+function describe(m) {
+  current = m;
+  const pdf = m.mime === "application/pdf";
+  el("format").textContent = pdf ? "PDF" : "BIN";
+  el("size").textContent = fmt(m.size);
+  el("geometry").textContent = m.chunks.length + (m.chunks.length === 1 ? " chunk" : " chunks") + " · 4 KiB limit";
+  el("version").textContent = m.version;
+  el("load").textContent = "Load " + (m.rid.startsWith("sample") ? "sample" : m.rid);
+}
+
+async function select() {
+  const token = ++view;
+  controller?.abort();
+  client.leave();
+  current = null;
+  reset();
+  el("cancel").hidden = true;
+  el("load").disabled = el("share").disabled = true;
+  el("share").checked = false;
+  el("policy").disabled = false;
+  el("sharing").textContent = "Sharing off";
+  el("detail").textContent = "Reading manifest…";
+  el("size").textContent = "Reading catalog…";
+  el("geometry").textContent = el("version").textContent = "—";
+  try {
+    const manifest = await manifestFor(el("resource").value);
+    if (token !== view) return;
+    describe(manifest);
+    el("detail").textContent = "Load a resource to verify its contents.";
+    el("share").disabled = !window.RTCPeerConnection;
+    if (el("share").disabled) el("sharing").textContent = "WebRTC unavailable · origin and cache enabled";
+    el("load").disabled = false;
+  } catch {
+    if (token === view) el("detail").textContent = "Invalid or unavailable manifest. Choose a resource again.";
+  }
+}
+
+el("share").onchange = async () => {
+  const token = view;
+  if (!el("share").checked) {
+    client.leave();
+    el("sharing").textContent = "Sharing off";
+    return;
+  }
+  el("share").disabled = true;
+  el("sharing").textContent = "Connecting…";
+  try { await client.join(current); }
+  catch {
+    if (token === view) {
+      client.leave();
+      el("share").checked = false;
+      el("sharing").textContent = "Could not connect. Try again.";
+    }
+  } finally { if (token === view) el("share").disabled = false; }
+};
+
+el("policy").onchange = () => {
+  el("hint").textContent = el("policy").value === "auto"
+    ? "Use a verified local copy first, then a peer if sharing is on."
+    : "Bypass browser and peer reads for this origin measurement.";
+};
+
+el("cancel").onclick = () => controller?.abort();
+el("load").onclick = async () => {
+  const token = view;
+  controller = new AbortController();
+  reset();
+  el("source").textContent = "Loading";
+  el("detail").textContent = "Checking the selected version…";
+  el("load").disabled = el("policy").disabled = true;
+  el("cancel").hidden = false;
+  try {
+    const result = await client.load(current.rid, {
+      policy:el("policy").value, signal:controller.signal, consent:el("share").checked,
+      progress:(n, total) => { if (view === token) el("progress").value = total ? n / total : 1; }
+    });
+    if (token !== view) return;
+    const {manifest, blob, event, note} = result;
+    if (manifest.version !== current.version) {
+      client.leave();
+      el("share").checked = false;
+      el("sharing").textContent = "Updated file · reconnect to share";
+    }
+    describe(manifest);
+    url = URL.createObjectURL(blob);
+    const link = el("open");
+    link.href = url;
+    link.hidden = false;
+    link.removeAttribute("download");
+    link.textContent = "Open PDF";
+    if (manifest.mime !== "application/pdf") {
+      link.download = manifest.rid + ".bin";
+      link.textContent = "Download BIN";
+    }
+    el("source").textContent = event.source;
+    el("detail").textContent = "SHA-256 verified" + (note ? " · " + note : "") + " · Request " + event.request_id.slice(0,8);
+    el("elapsed").textContent = Math.round(event.elapsed_ms) + " ms";
+    for (const name of ["origin","peer","cache"]) el(name).textContent = fmt(event[name]);
+    el("progress").value = 1;
+  } catch (err) {
+    if (token !== view) return;
+    el("source").textContent = err.name === "AbortError" ? "Canceled" : "Failed";
+    el("source").dataset.state = "failed";
+    el("detail").textContent = err.name === "AbortError" ? "Delivery canceled." : err.message;
+  } finally {
+    if (token === view) {
+      el("load").disabled = el("policy").disabled = false;
+      el("cancel").hidden = true;
+      metrics();
+    }
+  }
+};
+addEventListener("pagehide", () => { controller?.abort(); client.leave(); clearLink(); });
+addEventListener("pageshow", e => { if (e.persisted) select(); });
+
+async function init() {
+  if (!window.isSecureContext || !crypto.subtle) throw Error("Use localhost or a trusted HTTPS address.");
+  const items = await (await fetch("/v1/catalog", {cache:"no-store"})).json();
+  const picker = el("resource");
+  picker.replaceChildren(...items.map(m => new Option(labels[m.rid], m.rid)));
+  picker.onchange = select;
+  picker.disabled = false;
+  await select();
+  metrics();
+  setInterval(() => { if (!document.hidden) metrics(); }, 2500);
+}
+init().catch(err => el("detail").textContent = err.message);
