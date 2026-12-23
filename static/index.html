@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ABED · Verified cache</title>
+  <title>ABED · Demand and signaling</title>
   <link rel="stylesheet" href="/static/style.css">
   <script type="module" src="/static/app.js"></script>
 </head>
 <body>
 <header><div class="wrap mast">
   <div class="brand"><i aria-hidden="true"></i>ABED</div>
-  <span>Campus delivery lab</span><b class="badge">Day 02 · Verified cache</b>
+  <span>Campus delivery lab</span><b class="badge">Day 03 · Live tracker</b>
 </div></header>
 <main class="wrap">
   <div class="heading"><div><h1>Resource delivery</h1><p>Choose a public file and trace how it reaches this browser.</p></div>
@@ -31,12 +31,14 @@
       <label for="policy">Delivery policy</label>
       <select id="policy">
         <option value="auto">Automatic · cache first</option>
+        <option value="manual">Diagnostic · force peer</option>
         <option value="whole">Origin · single GET</option>
         <option value="chunks">Origin · 4 KiB chunks</option>
       </select>
-      <p class="hint" id="hint">Use a verified local copy first, then a peer if sharing is on.</p>
+      <p class="hint" id="hint">Use a verified local copy first, then a peer during a burst if sharing is on.</p>
       <label class="toggle"><input type="checkbox" id="share" disabled>Enable peer sharing</label>
-      <output id="sharing">Sharing off</output>
+      <p class="hint" id="tracker">Checking demand…</p>
+      <small id="candidates"></small><output id="sharing">Sharing off</output>
       <p class="hint">Only the selected, verified file is shared while this tab is connected.</p>
       <div class="stats"><div>Sharing now<strong id="holders">—</strong></div><div>Origin payload<strong id="total">—</strong></div><div>Asset GETs<strong id="gets">—</strong></div></div>
       <small>Server totals since startup</small>

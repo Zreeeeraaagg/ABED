@@ -1,3 +1,4 @@
+import {observe} from "./control.js";
 import {PeerNetwork} from "../peers.js";
 import {Events, headersFor} from "../events.js";
 import {Assembler, CHUNK, chunkLength, validateManifest, readBody} from "./integrity.js";
@@ -95,7 +96,7 @@ export class Delivery {
     this.#net = null;
   }
 
-  async load(rid, {policy="auto", consent=false, signal, progress, deadlineMs=60000} = {}) {
+  async load(rid, {policy="auto", consent=false, signal, progress, manual=false, deadlineMs=60000} = {}) {
     if (!["auto","whole","chunks"].includes(policy) || !Number.isFinite(deadlineMs) || deadlineMs <= 0)
       throw TypeError("Invalid policy or deadline");
     const event = this.events.start(rid, policy);
@@ -112,14 +113,11 @@ export class Delivery {
       event.version = m.version;
       const peer = consent && this.#net?.manifest.version === m.version && this.#net.manifest.rid === rid
         ? this.#net : null;
-      // Day 2 observation stub. A failed or slow control request never blocks delivery.
-      fetch("/v1/loads", {method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({rid,version:m.version,request_id:event.request_id,
-          cache_state:this.#cache.peek(m) ? "memory" : "unknown",consent:Boolean(peer)}),
-        keepalive:true}).catch(() => {});
-      const key = [cacheKey(m),policy,peer ? this.#epoch : "private"].join(":");
+      const decision=observe(m,event.request_id,peer,Boolean(this.#cache.peek(m)));
+      decision.then(d=>{if(peer && this.#net===peer) this.onDecision?.(d);});
+      const key = [cacheKey(m),policy,manual,peer ? this.#epoch : "private"].join(":");
       const {value,task} = await subscribe(this.#transfers,key,
-        t => this.#transfer(t,m,policy,peer,event),active,{event,progress});
+        t => this.#transfer(t,m,policy,peer,event,decision,manual),active,{event,progress});
       active.throwIfAborted();
       // Only one successful subscriber owns the accounting debit for this transfer.
       event.shared = Boolean(task.charged);
@@ -146,7 +144,7 @@ export class Delivery {
     return result;
   }
 
-  async #transfer(task,m,policy,net,owner) {
+  async #transfer(task,m,policy,net,owner,decision,manual) {
     const signal = task.controller.signal;
     const auto = policy === "auto";
     if (auto) {
@@ -192,11 +190,16 @@ export class Delivery {
     let note = "";
     try {
       if (auto && net && net === this.#net) {
-        try { await net.receive((i,data) => accept(i,data,"peer"),signal); }
+        try {
+          const result=await decision;
+          signal.throwIfAborted();
+          if(manual || result.mode==="assisted")
+            await net.receive((i,data)=>accept(i,data,"peer"),signal,result.peers,owner.request_id);
+        }
         catch { signal.throwIfAborted(); note = "Peer interrupted"; }
       }
       signal.throwIfAborted();
-      if (policy === "whole" || (auto && !net && !assembled.committed)) {
+      if (policy === "whole" || (auto && (!manual || !net) && !assembled.committed)) {
         const file = await request("/v1/objects/"+m.version,m.size);
         account(file.byteLength);
         try {

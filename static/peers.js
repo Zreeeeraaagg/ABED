@@ -1,4 +1,4 @@
-// One version per consenting tab. Discovery stays manual until Day 3.
+import {connect,reserve} from "./sdk/control.js";
 function waitFor(target, name, timeout, test = () => true, signal, send) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
@@ -45,39 +45,26 @@ export class PeerNetwork {
   }
   async join() {
     if (!window.RTCPeerConnection) throw Error("WebRTC unavailable");
-    const ws = new WebSocket(location.origin.replace(/^http/,"ws") + "/signal");
-    this.ws = ws;
-    ws.addEventListener("close", () => {
-      if (this.ws !== ws) return;
-      this.leave();
-      this.onStatus("Disconnected. Toggle sharing to reconnect.");
-    });
-    ws.addEventListener("message", e => {
-      const msg = JSON.parse(e.data);
-      if (this.ws === ws && msg.type === "offer" && this.links.size < 4 && this.getFile())
-        this.serve(msg,ws).catch(() => {});
-    });
-    await this.message("ready",5000);
-    this.advertise();
+    this.generation=0;
+    await connect(this);
   }
-
   message(type,timeout,signal,send,from) {
     return waitFor(this.ws,"message",timeout,event => {
       const msg = JSON.parse(event.data);
-      return msg.type === type && (!from || msg.from === from);
+      return msg.type === type && (!from || msg.lease_id === from);
     },signal,send).then(event => JSON.parse(event.data));
   }
 
   advertise() {
     if (this.ws?.readyState !== WebSocket.OPEN) return;
     const has = Boolean(this.getFile());
-    if (has) this.ws.send(JSON.stringify({type:"have",version:this.manifest.version}));
+    if (has) this.ws.send(JSON.stringify({type:"HAVE",version:this.manifest.version}));
     this.onStatus(has ? "Sharing this resource" : "Connected · waiting for a file");
   }
 
   withdraw() {
     if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify({type:"withdraw"}));
+      this.ws.send(JSON.stringify({type:"WITHDRAW"}));
       this.onStatus("Connected · file evicted");
     }
     for (const pc of this.links.keys()) this.close(pc);
@@ -95,7 +82,12 @@ export class PeerNetwork {
     pc.close();
   }
 
-  leave() {
+  leave() { this.generation++; this.reset(); }
+  reset() {
+    this.token=null;
+    clearTimeout(this.retry);
+    clearTimeout(this.rotate);
+    clearInterval(this.heartbeat);
     const ws = this.ws;
     this.ws = null;
     ws?.close();
@@ -134,34 +126,35 @@ export class PeerNetwork {
     try {
       await pc.setRemoteDescription({type:"offer",sdp:offer.sdp});
       const sdp = await localSDP(pc,await pc.createAnswer());
-      ws.send(JSON.stringify({type:"answer",version:this.manifest.version,to:offer.from,sdp}));
+      ws.send(JSON.stringify({...offer,type:"ANSWER",sdp}));
     } catch (error) { this.close(pc); throw error; }
   }
 
-  async receive(accept,signal) {
-    const ws = this.ws;
-    if (ws?.readyState !== WebSocket.OPEN) return;
-    const version = this.manifest.version;
-    const {id} = await this.message("found",1500,signal,() => ws.send(JSON.stringify({type:"find",version})));
-    if (!id || this.ws !== ws) return;
-    const pc = this.connection();
-    const cancel = () => this.close(pc);
+  async receive(accept,signal,peers,id) {
+    const ws=this.ws;
+    if(!peers.length||ws?.readyState!==1)return;
+    const pc=this.connection();
+    const cancel=()=>this.close(pc);
+    let lease;
     signal.addEventListener("abort",cancel,{once:true});
     try {
-      const channel = pc.createDataChannel("abed-public");
-      channel.binaryType = "arraybuffer";
-      const sdp = await localSDP(pc,await pc.createOffer(),signal);
-      const reply = await this.message("answer",6000,signal,() =>
-        ws.send(JSON.stringify({type:"offer",version,to:id,sdp})),id);
+      lease=await reserve(this,peers[0],id,cancel);
+      signal.throwIfAborted();
+      const channel=pc.createDataChannel("abed-public");
+      channel.binaryType="arraybuffer";
+      const sdp=await localSDP(pc,await pc.createOffer(),signal);
+      const reply=await this.message("ANSWER",1500,signal,()=>
+        ws.send(JSON.stringify({type:"OFFER",...lease,sdp})),lease.lease_id);
       await pc.setRemoteDescription({type:"answer",sdp:reply.sdp});
-      if (channel.readyState !== "open") await waitFor(channel,"open",4500,undefined,signal);
-      for (let i=0; i<this.manifest.chunks.length; ++i) {
-        const msg = await waitFor(channel,"message",2000,undefined,signal,() => channel.send(String(i)));
+      if(channel.readyState!=="open")await waitFor(channel,"open",1000,undefined,signal);
+      for(let i=0;i<this.manifest.chunks.length;i++) {
+        const msg=await waitFor(channel,"message",1000,undefined,signal,()=>channel.send(String(i)));
         await accept(i,msg.data);
       }
     } finally {
       signal.removeEventListener("abort",cancel);
       this.close(pc);
+      await lease?.release();
     }
   }
 }

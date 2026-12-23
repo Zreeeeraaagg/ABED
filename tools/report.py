@@ -1,263 +1,124 @@
-"""Regenerate a standalone, offline acceptance report from checkpoint outputs."""
+"""Rebuild the offline page from measured local evidence only."""
 
-from collections import defaultdict
-from html import escape
-import csv
-import json
 from pathlib import Path
+import json
+import csv
 import re
+from html import escape
 
-root = Path(__file__).resolve().parents[1] / "reports"
-sdk = (root / "day02").exists()
-latest = root / ("day02" if sdk else "day01")
-base = root / "day01"
-day = "02" if sdk else "01"
-
-
-def read(path):
-    return json.loads(path.read_text(encoding="utf8"))
+root = Path(__file__).resolve().parents[1]
+out = root / "reports"
+four = (root / "static/sdk/scheduler.js").exists()
+day = "day04" if four else "day03"
+folder = out / day
+d = out / "day03"
 
 
-def link(path, label):
-    return f'<a href="{path.relative_to(root).as_posix()}">{escape(label)}</a>'
+def rows(path):
+    return [json.loads(x) for x in path.read_text().splitlines()]
 
 
-def table(headers, rows):
+def table(names, values):
     return (
-        '<div class="scroll"><table><thead><tr>'
-        + "".join(f"<th>{escape(h)}</th>" for h in headers)
-        + "</tr></thead><tbody>"
+        '<div class="wrap"><table><tr>'
+        + "".join(f"<th>{escape(x)}</th>" for x in names)
+        + "</tr>"
         + "".join(
-            "<tr>" + "".join(f"<td>{escape(str(c))}</td>" for c in r) + "</tr>"
-            for r in rows
+            "<tr>" + "".join(f"<td>{escape(str(x))}</td>" for x in row) + "</tr>"
+            for row in values
         )
-        + "</tbody></table></div>"
+        + "</table></div>"
     )
 
 
-def bars(rows):
-    groups = defaultdict(list)
-    for r in rows:
-        groups[(r["rid"], r["policy"])].append(r)
-    items = []
-    for name in ("timetable", "notice"):
-        span = max(
-            float(g[-1]["end_ms"]) - float(g[0]["start_ms"])
-            for (rid, _), g in groups.items()
-            if rid == name
+def build():
+    title = "Peer delivery and repair" if four else "Demand and signaling"
+    test = (folder / "tests.txt").read_text()
+    assert test.strip().endswith("OK")
+    count = re.search(r"Ran (\d+) tests", test)[1]
+    body = f"<header>ABED &nbsp; / &nbsp; DAY {day[-2:]} &nbsp; / &nbsp; LOCAL TEST REPORT</header><h1>{title}</h1><p>{count} backend checks passed. Browser and worker trials used isolated local services. Timing applies to this Windows machine.</p>"
+    if four:
+        masks = list(csv.DictReader((folder / "masks.csv").read_text().splitlines()))
+        trials = rows(folder / "attempts.jsonl")
+        assert (
+            len(masks) == 64
+            and len(set(m["digest"] for m in masks)) == 1
+            and len(trials) >= 10
         )
-        items.append(f"<h3>{name.title()} · 0 to {span:.1f} ms</h3>")
-        for policy in ["whole", "chunks"]:
-            group = groups[name, policy]
-            t0 = float(group[0]["start_ms"])
-            items.append(
-                f'<div class="line"><b>{policy.title()} · {len(group)}</b><div class="track">'
-            )
-            for n, r in enumerate(group):
-                start = float(r["start_ms"]) - t0
-                width = float(r["end_ms"]) - t0 - start
-                color = "teal" if policy == "whole" else "blue"
-                items.append(
-                    f'<i class="{color}" style="left:{100 * start / span:.4f}%;width:{100 * width / span:.4f}%" title="GET {n + 1} · {int(r["bytes"]):,} B · start {start:.2f} ms · {width:.2f} ms"></i>'
-                )
-            items.append("</div></div>")
-    return "".join(items)
-
-
-def trend(points):
-    ymin = min(points)
-    ymax = max(points)
-    h = max(1, ymax - ymin)
-    xy = " ".join(
-        f"{i * 700 / (len(points) - 1):.1f},{95 - (v - ymin) * 85 / h:.1f}"
-        for i, v in enumerate(points)
-    )
-    return f'<svg viewBox="0 0 700 105" role="img" aria-label="Sampled JavaScript heap over elapsed cycles"><polyline fill="none" stroke="#007565" stroke-width="2" points="{xy}"/></svg><small>Range {ymin / 1048576:.3f} to {ymax / 1048576:.3f} MiB · one sample per completed cycle</small>'
-
-
-def generate():
-    lines = (base / "baseline.jsonl").read_text().splitlines()
-    terms = [json.loads(r) for r in lines if json.loads(r)["kind"] == "terminal"]
-    with (base / "waterfall.csv").open(newline="") as f:
-        rows = list(csv.DictReader(f))
-    env = read(base / "environment.json")
-    tests = (latest / "tests.txt").read_text()
-    assert tests.strip().endswith("OK")
-    n = re.search("Ran ([0-9]+) tests", tests)[1]
-    title = "Verified cache and SDK" if sdk else "Public origin and measurement"
-    content = [
-        f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ABED · Day {day} evidence</title>
-<style>
-*{{box-sizing:border-box}}body{{margin:0;background:#eff4f5;color:#173645;font:16px/1.52 system-ui,sans-serif}}
-main{{max-width:940px;margin:36px auto;padding:0 18px}}article,header{{background:white;border-radius:14px;padding:clamp(16px,4vw,30px);margin-bottom:18px}}
-header{{background:#133342;color:white}}header b{{color:#b4f1ce;letter-spacing:.09em}}h1{{font-size:clamp(28px,5vw,45px);line-height:1.1;letter-spacing:-.05em;margin:16px 0}}
-h2,h3{{margin:0 0 10px;letter-spacing:-.03em}}h3{{margin-top:20px;font-size:17px}}
-p{{margin:10px 0}}a{{color:#006658;text-underline-offset:3px}}.scroll{{overflow:auto}}table{{width:100%;text-align:left;border-collapse:collapse;font-size:14px}}
-th,td{{padding:10px 8px;border-bottom:1px solid #e1e8eb}}th{{background:#edf4f5}}td{{font-variant-numeric:tabular-nums}}
-.line{{display:grid;grid-template-columns:110px 1fr;align-items:center;margin:7px 0;font-size:14px}}
-.track{{height:24px;position:relative;background:#f1f5f7}}i{{position:absolute;height:100%;min-width:1px}}.teal{{background:#007565}}.blue{{background:#43679e}}
-small{{color:#516879}}svg{{width:100%;background:#f3f8f8}}li{{margin-bottom:5px}}footer{{padding:10px}}@media print{{article{{break-inside:avoid}}}}
-</style><main><header><b>ABED &nbsp; / &nbsp; DAY {day} &nbsp; / &nbsp; LOCAL VERIFICATION</b>
-<h1>{title}</h1><p>{n} automated backend cases · Five original delivery scenarios · Six fresh browser comparisons</p>
-<p>CPython {escape(env["python"])} &nbsp; · &nbsp; Chromium {escape(env["chromium"])}</p></header>"""
-    ]
-    if sdk:
-        stats = read(latest / "races.json")
-        mem = read(latest / "memory.json")
-        shared = read(latest / "coalescing.json")
-        checks = read(latest / "checks.json")
-        assert len({tuple(o) for o in stats["orders"]}) == 720
-        content += [
-            "<article><h2>Delivery integrity</h2>",
-            table(
-                ["Test", "Observed outcome"],
-                [
-                    (
-                        "All six-chunk permutations",
-                        f"{stats['finalMatches']} matching files in {stats['trials']} reconstructions",
-                    ),
-                    ("Stale or duplicate replies", f"{stats['stale']:,} discarded"),
-                    ("Corrupt or short chunks", f"{stats['corrupt']:,} rejected"),
-                    (
-                        "Cancellation and shared fetches",
-                        f"{shared['arrivals']} logical loads · {shared['interrupted']} interrupted fetches · 3 completed asset GETs",
-                    ),
-                    (
-                        "Retained LRU peak",
-                        f"{mem['afterClear']['peakBytes']:,} B · zero after release",
-                    ),
-                    (
-                        "Tracked transient buffers",
-                        f"{mem['afterClear']['peakBuffers']:,} B maximum for the serialized test",
-                    ),
-                ],
-            ),
-            "<p>Buffer counters describe explicitly tracked payload arrays. Browser internals, Web Crypto, temporary copies, object URLs and total process memory are outside these counters.</p>",
-            "<p>"
-            + " · ".join(
-                link(latest / (k + ".json"), k.title())
-                for k in ["races", "memory", "coalescing", "edges"]
-            )
-            + "</p></article>",
-        ]
-        summary = []
-        for engine in ["chromium", "firefox", "webkit"]:
-            folder = latest if engine == "chromium" else latest / engine
-            if (folder / "summary.json").exists():
-                result = read(folder / "summary.json")
-                summary.append(
-                    [
-                        engine.title(),
-                        result["version"],
-                        result["checks"],
-                        len(result["page_errors"]),
-                        "HTTP and cache" if engine == "webkit" else "Includes consent",
-                    ]
-                )
-        content += [
-            "<article><h2>Browser checks</h2>",
-            table(["Engine", "Version", "Checks", "Page errors", "Coverage"], summary),
-            "<p>Each engine has a separate test run. Windows WebKit uses a short persistent profile for cache checks. Its private session may evict files. Its WebRTC interface was unavailable. No physical Safari test was performed.</p>",
-            "<details><summary>Chromium checks</summary><ul>"
-            + "".join("<li>" + escape(i["case"]) + "</li>" for i in checks)
-            + "</ul></details></article>",
-        ]
-        if (latest / "pilot-summary.json").exists():
-            results = read(latest / "pilot-summary.json")
-            content += [
-                "<article><h2>Paired delivery pilot</h2>",
-                "<p>Thirty blocks per resource on a local origin. Each block randomized the order of two manual policies and an automatic sequence of a cold miss, memory hit and post-reload storage hit. Times include checking the current manifest. The storage case begins after reload. This pilot ran alongside other local tests.</p>",
-                table(
-                    ["File", "Delivery", "GETs", "Asset bytes", "Median ms", "p95 ms"],
-                    [
-                        [
-                            row["rid"],
-                            row["arm"],
-                            row["gets_per_load"],
-                            row["origin_bytes_per_load"],
-                            row["median_ms"],
-                            row["p95_ms"],
-                        ]
-                        for row in results
-                    ],
-                ),
-                "<p>"
-                + link(latest / "pilot.jsonl", "All 300 terminal results")
-                + " · "
-                + link(latest / "pilot-summary.json", "Summary")
-                + "</p></article>",
-            ]
-        complete = []
-        for candidate in sorted(latest.glob("soak-*.jsonl")):
-            lines = candidate.read_text().splitlines()
-            if not lines or not lines[-1].endswith("}"):
-                continue
-            if json.loads(lines[-1])["elapsed"] < 7200:
-                continue
-            result = candidate.with_suffix(".txt")
-            if result.exists() and "PASS " in result.read_text():
-                complete.append((candidate, result))
-        if complete:
-            series, success = complete[-1]
-            trace = [json.loads(r) for r in series.read_text().splitlines()]
-            assert trace[-1]["elapsed"] >= 7200
-            content += [
-                "<article><h2>Retained browser stability</h2>",
-                f"<p>{len(trace)} completed cycles in {trace[-1]['elapsed']:,.1f} seconds. Each cycle cancels one of eight concurrent subscribers, reads from cache and checks a fresh peer receiver. The full-file test periodically switches to an 8 MiB object.</p>",
-                "<h3>SDK tab · JavaScript heap after forced garbage collection</h3>",
-                trend([r["sdk"]["heap"] for r in trace]),
-                "<h3>Sender tab · JavaScript heap after forced garbage collection</h3>",
-                trend([r["seed"]["heap"] for r in trace]),
-                "<p>"
-                + link(series, "Raw cycle records")
-                + " · "
-                + link(success, "Run result")
-                + "</p></article>",
-            ]
-    content += [
-        "<article><h2>Origin comparison</h2><p>Each row is a separate browser context. One observation per condition supports request counts and integrity. Timing varies with the machine and load.</p>",
-        table(
-            ["File", "Path", "Asset GETs", "Bytes", "Click to verified result"],
+        body += "<h2>64 repair masks · one matching digest</h2><p>Each row below uses a fresh receiver. Bytes count verified payload. The prefix and holes cases retain all useful peer work.</p>"
+        body += table(
+            ["Case", "Peer B", "HTTP B", "Requests"],
             [
-                [
-                    r["rid"],
-                    r["policy"],
-                    sum(x["request_id"] == r["request_id"] for x in rows),
-                    f"{r['origin']:,}",
-                    f"{r['elapsed_ms']:.1f} ms",
-                ]
-                for r in terms
+                (
+                    x["case"],
+                    x["event"]["peer"],
+                    x["event"]["origin"],
+                    " · ".join(x["ranges"]) or "—",
+                )
+                for x in trials
             ],
-        ),
-        '<h2 style="margin-top:24px">Asset request waterfall</h2><p>Time starts at the first asset request in each row. Each segment represents one GET. Hover for its offset, size and duration. Both rows use the same time scale within each file.</p>',
-        bars(rows),
-        "<p>"
-        + link(base / "waterfall.csv", "Request timings")
-        + " · "
-        + link(base / "manifest.json", "Manifest snapshots")
-        + " · "
-        + link(base / "baseline.jsonl", "Server and client ledger")
-        + "</p></article>",
-    ]
-    content += [
-        "<article><h2>Reproduction</h2><p>Run <code>python verify.py</code> in the checkpoint using the documented environment. Extended checks run separately. The original regression expects 58,522 bytes across 16 asset requests.</p><p>",
-        " · ".join(
-            link(latest / f, label)
-            for f, label in [
-                ("tests.txt", "Unit and live tests"),
-                ("legacy.txt", "Original paths"),
-                ("comparison.txt", "Browser baseline"),
-            ]
-        ),
-        " · "
-        + link(base / "desktop.png", "Desktop")
-        + " · "
-        + link(base / "mobile.png", "Mobile viewport")
-        + "</p></article></main></html>",
-    ]
-    (root / "index.html").write_text("".join(content), encoding="utf8")
+        )
+        if (folder / "sweep.csv").exists():
+            sweep = list(
+                csv.DictReader((folder / "sweep.csv").read_text().splitlines())
+            )
+            body += "<h2>Credit pilot</h2><p>One verified 256 KiB load per cell. Each column gives elapsed milliseconds for that many in-flight requests per sender. Delay is injected per response. Treat these as pilot observations.</p>"
+            data = {}
+            for row in sweep:
+                data.setdefault((row["chunk_bytes"], row["delay_ms"]), {})[
+                    row["credit"]
+                ] = row["elapsed_ms"]
+            body += table(
+                ["Chunk B", "Delay ms", "1", "4", "8"],
+                [
+                    (*k, *(v.get(i, "—") for i in ["1", "4", "8"]))
+                    for k, v in data.items()
+                ],
+            )
+        if (folder / "limits.jsonl").exists():
+            body += "<h2>Transfer limits</h2>" + table(
+                ["File", "Delay ms", "Peer B", "HTTP B", "Renewals"],
+                [
+                    (
+                        x["rid"],
+                        x["delay"],
+                        x["event"]["peer"],
+                        x["event"]["origin"],
+                        len(x["renewals"]),
+                    )
+                    for x in rows(folder / "limits.jsonl")
+                    if "event" in x
+                ],
+            )
+    trace = list(csv.DictReader((d / "transitions.csv").read_text().splitlines()))
+    r = json.loads((d / "reservations.json").read_text())
+    body += '<h2>Demand by resource</h2><p>Controlled time on Redis. The timetable is blue and the notice is orange. The dashed line marks eight loads in ten seconds.</p><svg viewBox="0 0 660 235"><path d="M5 169H655" stroke="#67778a" stroke-dasharray="4 4"/>'
+    for name, color in [("timetable", "#1966b2"), ("notice", "#cc5717")]:
+        points = " ".join(
+            str(5 + int(x["ms"]) / 200) + "," + str(209 - int(x["window"]) * 5)
+            for x in trace
+            if x["resource"] == name
+        )
+        body += f'<polyline fill="none" stroke="{color}" stroke-width="2.5" points="{points}"/>'
+    body += '<text x="5" y="232">0 s</text><text x="605" y="232">130 s</text></svg>'
+    body += f"<p>{r['duplicates']} retries produced {r['observations']} observation. Redis accepted {len(r['accepted'])} of {len(r['statuses'])} simultaneous reservations. The session cap was {r['live_cap']}.</p>"
+    if (d / "workers.jsonl").exists():
+        work = rows(d / "workers.jsonl")
+        idle = [x for x in work if "idle_s" in x]
+        body += f"<h2>Two-worker trials</h2><p>{len(idle)} completed transfers after idle intervals. Extra receiver origin bytes totaled {sum(x['extra_bytes'] for x in idle)}.</p>"
+        if work and work[-1].get("reconnected") == "Peer":
+            body += "<p>Stale holders expired after worker loss. A cold browser used HTTP during the Redis outage and a new transfer used WebRTC after recovery.</p>"
+    body += "<h2>Evidence files</h2>"
+    for path in sorted(set([*d.glob("*"), *folder.glob("*")])):
+        if path.is_file():
+            link = path.relative_to(out).as_posix()
+            body += f'<a href="{link}">{path.name}</a> '
+    style = """body{font:16px/1.55 system-ui;background:#f5f8fb;color:#172e43;margin:auto;padding:5vw;max-width:820px}header{font-size:13px;letter-spacing:.09em;color:#14635c;font-weight:700}h1{line-height:1.12;font-size:clamp(30px,5vw,54px);margin:.55em 0}h2{margin:1.6em 0 .4em}svg,.wrap{background:white;border-radius:12px;width:100%}.wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}th,td{padding:.7em;text-align:left;border-bottom:1px solid #e4ebf3}th{background:#17344b;color:white}a{display:inline-block;padding:.35em .6em;color:#085890;overflow-wrap:anywhere}"""
+    (out / "index.html").write_text(
+        f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ABED · {title}</title><style>{style}</style><body>{body}</body></html>',
+        encoding="utf8",
+    )
 
 
 if __name__ == "__main__":
-    generate()
+    build()

@@ -64,3 +64,6 @@ footer{padding:22px 0 30px;flex-wrap:wrap;overflow-wrap:anywhere}
 .cache-panel{margin-top:18px}
 #release{font-size:.86rem;background:white;color:var(--teal)}
 @media(max-width:780px){.cache-panel .stats{grid-template-columns:repeat(2,1fr);grid-auto-flow:row}}
+#tracker {margin:10px 0 3px;font-variant-numeric:tabular-nums}
+#candidates:not(:empty) {display:block;color:#50677c;font-size:.82rem;margin:3px 0 5px}
+#sharing {display:block;line-height:1.45}

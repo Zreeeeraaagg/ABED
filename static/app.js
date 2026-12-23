@@ -9,6 +9,7 @@ const client = new Delivery(run, record, status => el("sharing").textContent = s
 let current, view = 0, controller, url;
 el("run").textContent = "Run " + run.slice(0, 8);
 
+client.onDecision=d=>el("candidates").textContent="Last lookup · "+d.peers.length+" candidates · "+d.peers.reduce((a,p)=>a+p.free,0)+" free slots";
 function record(event) {
   history.unshift(event);
   if (history.length > 200) history.pop();
@@ -42,6 +43,13 @@ async function metrics() {
     el("gets").textContent = data.origin_requests;
     el("health").textContent = data.log_errors ? "Logging unavailable" : "Origin online";
     el("health").className = data.log_errors ? "" : "ok";
+    if(current){
+      const rid=current.rid;
+      const t=await fetch("/v1/status/"+rid,{cache:"no-store"}).then(r=>r.json());
+      if(rid===current?.rid) el("tracker").textContent=t.ready?
+        t.mode+" · "+t.window_count+" loads / 10 s · epoch "+t.mode_epoch+" · "+t.holders+" holders · "+t.busy+"/"+4*t.holders+" slots busy":
+        "Tracker offline · HTTP available";
+    }
   } catch {
     el("health").textContent = "Origin offline";
     el("health").className = "";
@@ -92,6 +100,7 @@ async function select() {
   controller?.abort();
   client.leave();
   current = null;
+  el("candidates").textContent="";
   reset();
   el("cancel").hidden = true;
   el("load").disabled = el("share").disabled = true;
@@ -135,8 +144,8 @@ el("share").onchange = async () => {
 };
 
 el("policy").onchange = () => {
-  el("hint").textContent = el("policy").value === "auto"
-    ? "Use a verified local copy first, then a peer if sharing is on."
+  el("hint").textContent = el("policy").value==="manual" ? "Enable sharing to try an eligible peer even in normal mode." : el("policy").value === "auto"
+    ? "Use a verified local copy first, then a peer during a burst if sharing is on."
     : "Bypass browser and peer reads for this origin measurement.";
 };
 
@@ -152,7 +161,7 @@ el("load").onclick = async () => {
   showCache();
   try {
     const result = await client.load(current.rid, {
-      policy:el("policy").value, signal:controller.signal, consent:el("share").checked,
+      policy:el("policy").value==="manual"?"auto":el("policy").value,manual:el("policy").value==="manual", signal:controller.signal, consent:el("share").checked,
       progress:(n, total) => { if (view === token) el("progress").value = total ? n / total : 1; }
     });
     if (token !== view) return;

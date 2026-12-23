@@ -8,7 +8,7 @@ import time
 
 root = Path(__file__).parent.resolve()
 day2 = (root / "tests/browser_cache.py").exists()
-out = root / "reports" / ("day02" if day2 else "day01")
+out = root / "reports" / "day03"
 out.mkdir(parents=True, exist_ok=True)
 tasks = [
     ("tests", ["-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"]),
@@ -19,6 +19,9 @@ tasks = [
 if day2:
     tasks.append(("browser", ["tests/browser_cache.py"]))
     tasks.append(("edges", ["tests/browser_edges.py"]))
+tasks.append(("automatic", ["tests/automatic.py"]))
+if "--extended" in sys.argv:
+    tasks.append(("workers", ["tests/workers.py"]))
 tasks.append(("report", ["-m", "tools.report"]))
 for label, command in tasks:
     start = time.monotonic()

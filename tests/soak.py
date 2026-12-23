@@ -29,6 +29,9 @@ def start(browser, url):
 
 
 def join(p):
+    p.select_option(
+        "#policy", "legacy" if p.locator('option[value="legacy"]').count() else "manual"
+    )
     p.locator("#share").check()
     expect(p.locator("#sharing")).to_contain_text("Connected")
 
@@ -46,6 +49,8 @@ def confirm(url, gets, size, holders):
             break
         sleep(0.1)
     assert m == dict(
+        ready=True,
+        busy=0,
         holders=holders,
         sessions=holders,
         origin_bytes=size,

@@ -1,4 +1,5 @@
 """Run against a running, otherwise idle ABED demo. Install Playwright and Chromium first."""
+
 import argparse
 
 from playwright.sync_api import expect, sync_playwright
@@ -6,7 +7,9 @@ from playwright.sync_api import expect, sync_playwright
 
 def run(url, cert_spki=None):
     with sync_playwright() as pw:
-        args = ["--ignore-certificate-errors-spki-list=" + cert_spki] if cert_spki else []
+        args = (
+            ["--ignore-certificate-errors-spki-list=" + cert_spki] if cert_spki else []
+        )
         browser = pw.chromium.launch(args=args)
 
         def new_client():
@@ -16,6 +19,7 @@ def run(url, cert_spki=None):
             expect(page.locator("#load")).to_be_enabled()
             page.locator("#share").check()
             expect(page.locator("#sharing")).to_contain_text("Connected")
+            page.locator("#policy").select_option("manual")
             return page
 
         def load(page, source):
@@ -26,14 +30,20 @@ def run(url, cert_spki=None):
             print(source, page.locator("#detail").inner_text())
 
         def count(page):
-            return page.evaluate("fetch('/api/metrics').then(r => r.json()).then(m => m.origin_bytes)")
+            return page.evaluate(
+                "fetch('/api/metrics').then(r => r.json()).then(m => m.origin_bytes)"
+            )
 
         seed = new_client()
-        size = seed.evaluate("fetch('/api/manifest').then(r => r.json()).then(m => m.size)")
+        size = seed.evaluate(
+            "fetch('/api/manifest').then(r => r.json()).then(m => m.size)"
+        )
         before = count(seed)
         load(seed, "Origin")
         assert count(seed) - before == size
-        seed.wait_for_function("fetch('/api/metrics').then(r=>r.json()).then(m=>m.holders===1)")
+        seed.wait_for_function(
+            "fetch('/api/metrics').then(r=>r.json()).then(m=>m.holders===1)"
+        )
         receiver = new_client()
         before = count(seed)
         load(receiver, "Peer")
@@ -78,6 +88,8 @@ def run(url, cert_spki=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("url", nargs="?", default="http://127.0.0.1:8031")
-    parser.add_argument("--cert-spki", help="Optional test-process trust pin for the demo server")
+    parser.add_argument(
+        "--cert-spki", help="Optional test-process trust pin for the demo server"
+    )
     opts = parser.parse_args()
     run(opts.url, opts.cert_spki)

@@ -122,6 +122,7 @@ def run():
         third.locator("#share").check()
         expect(third.locator("#sharing")).to_contain_text("Connected")
         before = metrics(url)
+        third.select_option("#policy", "manual")
         third.locator("#load").click()
         expect(third.locator("#source")).to_have_text("Peer")
         assert metrics(url)["origin_bytes"] == before["origin_bytes"]
