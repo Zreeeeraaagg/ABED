@@ -1,0 +1,86 @@
+{
+  "burst": {
+    "whole": {
+      "n": 3600,
+      "success": 1.0,
+      "origin_bytes": 943718400,
+      "origin_gets": 3600,
+      "rank_n": 0,
+      "rank_p95": null,
+      "decision_n": 3600,
+      "decision_p95": 8.0,
+      "success_interval": [
+        1.0,
+        1.0
+      ]
+    },
+    "frozen": {
+      "n": 3600,
+      "success": 1.0,
+      "origin_bytes": 23592960,
+      "origin_gets": 90,
+      "rank_n": 3510,
+      "rank_p95": 0.19999998807907104,
+      "decision_n": 3600,
+      "decision_p95": 6.5,
+      "success_interval": [
+        1.0,
+        1.0
+      ]
+    },
+    "p95_ratio": {
+      "median": 0.3806803753762486,
+      "upper95": 0.41555830173085845
+    },
+    "sensitivity_ratio": {
+      "median": 0.3806803753762486,
+      "upper95": 0.41555830173085845
+    },
+    "origin_bytes_reduction": 0.975,
+    "origin_bytes_reduction_seed_charged": 0.9583333333333334,
+    "origin_gets_reduction": 0.975,
+    "origin_gets_reduction_seed_charged": 0.9583333333333334
+  },
+  "all": {
+    "whole": {
+      "n": 4650,
+      "success": 0.9997849462365591,
+      "origin_bytes": 1146997800,
+      "origin_gets": 4650,
+      "rank_n": 0,
+      "rank_p95": null,
+      "decision_n": 4649,
+      "decision_p95": 8.100000023841858,
+      "success_interval": [
+        0.9993548387096775,
+        1.0
+      ]
+    },
+    "frozen": {
+      "n": 4650,
+      "success": 1.0,
+      "origin_bytes": 171822120,
+      "origin_gets": 930,
+      "rank_n": 3720,
+      "rank_p95": 0.19999998807907104,
+      "decision_n": 4650,
+      "decision_p95": 6.900000035762787,
+      "success_interval": [
+        1.0,
+        1.0
+      ]
+    },
+    "p95_ratio": {
+      "median": 0.40584565126621225,
+      "upper95": 0.4216589861397045
+    },
+    "sensitivity_ratio": {
+      "median": 0.40584565126621225,
+      "upper95": 0.4216589861397045
+    },
+    "origin_bytes_reduction": 0.8501983874772907,
+    "origin_bytes_reduction_seed_charged": 0.836485510259915,
+    "origin_gets_reduction": 0.8,
+    "origin_gets_reduction_seed_charged": 0.7870967741935484
+  }
+}

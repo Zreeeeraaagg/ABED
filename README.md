@@ -2,15 +2,17 @@
 
 ABED is a campus file delivery prototype. It measures how browser caching and opt-in peer transfers affect HTTP traffic while verifying each file against its published SHA-256 digest.
 
+[Live demo walkthrough](HANDOFF.md) · [Results and five figures](docs/evaluation/README.md) · [Endurance summary](docs/evaluation/endurance.json)
+
 ## Run the demonstration
 
-On the prepared Windows computer open PowerShell in this folder and run **.\run.cmd**. Open [the live demo](http://127.0.0.1:8036/static/demo.html) in a foreground Chromium tab. Press **Run live demo** once and follow the traffic counters. Close other tabs generating notice traffic while rehearsing. Stop the server with Ctrl+C. Localhost HTTP is a browser secure context. The recorded and automated tests use isolated HTTPS.
+After completing [Windows setup](#setup-on-windows), run **.\run.cmd** from the project folder. Open [the live demo](http://127.0.0.1:8036/static/demo.html) in a foreground Chromium tab. Press **Run live demo** once and follow the traffic counters. Close other tabs generating notice traffic while rehearsing. Stop the server with Ctrl+C. Localhost HTTP is a browser secure context. The recorded and automated tests use isolated HTTPS.
 
 - Watch a verified 256 KiB origin download, a local hit, then 24 uncached requests at four per second. Only these synthetic calls disable cache and coalescing.
 - At eight distinct loads within ten seconds the server switches this version to assisted mode. A verified WebRTC payload turns on the mitigation indicator. The demo cannot pass on state changes alone.
 - The sender disconnects. One more request must use verified HTTP while the detector still reports high demand. The 15-second hold begins once the rolling count is at most three. The timetable stays normal. Wait for 27 verified results and Normal.
 - [Compare senders](http://127.0.0.1:8036/static/compare.html) runs twelve real transfers with controlled delays. A has the smaller delay for six, then B does. The table shows the actual ranking and updated observations. Run the random control separately. This experiment also creates notice traffic.
-- [Open the resource lab](http://127.0.0.1:8036/) to try individual policies. To bypass assistance, turn sharing off and choose **Origin · single GET**. See [deployment and rollback](ops/README.md) and the release handoff in the local evidence bundle.
+- [Open the resource lab](http://127.0.0.1:8036/) to try individual policies. To bypass assistance, turn sharing off and choose **Origin · single GET**. See [deployment and rollback](ops/README.md) and the [release handoff](HANDOFF.md).
 
 The demo uses disposable consented sessions inside one browser. The primary evaluation uses two warm contexts and four independent receiver contexts behind two workers. The server never needs an external peer or internet traffic to trigger detection.
 
@@ -64,7 +66,7 @@ Use the Python variable from setup. From a prepared checkpoint without a local v
 & $py tests/endurance.py --seconds 3600
 ~~~
 
-The local review archive includes the handoff, raw evidence and recording. Git contains source and locked configuration only. The bundle verification, packaging, replay and offline review helpers use local trial artifacts.
+The local review archive includes the handoff, raw evidence and recording. This repository includes source, locked configuration, aggregate results and figures. The bundle verification, packaging, replay and offline review helpers use local trial artifacts.
 
 Use an empty reports directory for an independent replication. The harness resumes completed arms in an existing run only when the measured build matches. Use the bundled bench/frozen.json unchanged. The main series takes about two hours and runs 60 isolated 100-second arms. Extra paired profiles are unpredictable, cold, line-rate, eight, churn and reversal. Use each name in place of smoke for both commands. Run comparisons serially. Results go to reports/day06 and reports/day06/challenges. The fifth plot uses reports/day05/decisions.jsonl from the Day 5 pilot. Run the report in the evidence bundle to reproduce all five plots.
 

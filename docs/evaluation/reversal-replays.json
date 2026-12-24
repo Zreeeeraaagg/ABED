@@ -1,0 +1,47 @@
+{
+  "original": {
+    "outcomes": {
+      "ok": 138,
+      "timeout": 17
+    },
+    "max_gap_ms": 13491.5,
+    "sample_ms": 15015.380615234375,
+    "peer_downloads": 48,
+    "sample_outcome": "timeout",
+    "sample_charge": 0,
+    "max_launch_lag_ms": 13388.280517578125
+  },
+  "diagnostic-1": {
+    "outcomes": {
+      "ok": 155
+    },
+    "max_gap_ms": 4018.91,
+    "sample_ms": 230,
+    "peer_downloads": 124,
+    "sample_outcome": "ok",
+    "sample_charge": 0,
+    "max_launch_lag_ms": 17.63818359375
+  },
+  "diagnostic-2": {
+    "outcomes": {
+      "ok": 155
+    },
+    "max_gap_ms": 4027.39,
+    "sample_ms": 230.8614745736122,
+    "peer_downloads": 124,
+    "sample_outcome": "ok",
+    "sample_charge": 0,
+    "max_launch_lag_ms": 27.999999991152436
+  },
+  "diagnostic-3": {
+    "outcomes": {
+      "ok": 155
+    },
+    "max_gap_ms": 4040.1,
+    "sample_ms": 231.9000000357628,
+    "peer_downloads": 124,
+    "sample_outcome": "ok",
+    "sample_charge": 0,
+    "max_launch_lag_ms": 28.000000049360096
+  }
+}

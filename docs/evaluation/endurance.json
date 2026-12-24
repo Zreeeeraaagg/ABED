@@ -1,0 +1,33 @@
+{
+  "seconds": 15323.0,
+  "cycles": 295,
+  "rotations": 4,
+  "requests": 8261,
+  "gets": 2066,
+  "sources": {
+    "peer": 1475877330,
+    "origin": 541349598,
+    "cache": 77332480,
+    "discarded": 0
+  },
+  "residual_sessions": 0,
+  "errors": 0,
+  "ranges": {
+    "heap": [
+      2410252,
+      2904308
+    ],
+    "documents": [
+      1,
+      1
+    ],
+    "nodes": [
+      213,
+      238
+    ],
+    "jsEventListeners": [
+      16,
+      16
+    ]
+  }
+}
