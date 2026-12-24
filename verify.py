@@ -23,11 +23,21 @@ if day2:
 tasks.append(("automatic", ["tests/automatic.py"]))
 tasks.append(("recovery", ["tests/browser_recovery.py"]))
 tasks.append(("learning", ["tests/learning.py"]))
+tasks.extend(
+    [
+        ("kit", ["bench/reference/test_scorecard.py"]),
+        ("gateway", ["tests/gateway.py"]),
+        ("live-demo", ["demo.py", "--headless"]),
+        ("compare-demo", ["tests/compare_demo.py"]),
+    ]
+)
 if "--extended" in sys.argv:
     tasks.append(("workers", ["tests/workers.py"]))
     tasks.extend(
         [("sweep", ["tests/sweep.py"]), ("limits", ["tests/transfer_limits.py"])]
     )
+    tasks.append(("launcher", ["tests/launcher.py"]))
+    tasks.append(("surge", ["tests/surge.py"]))
 tasks.append(("report", ["-m", "tools.report"]))
 for label, command in tasks:
     start = time.monotonic()

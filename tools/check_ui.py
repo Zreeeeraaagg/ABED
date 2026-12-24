@@ -5,7 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from labstack import Lab, ROOT, wait, get
 from playwright.sync_api import sync_playwright, expect
 
-day = 5
+day = 6
 (ROOT / f"reports/day0{day}").mkdir(parents=True, exist_ok=True)
 with Lab() as lab, sync_playwright() as w:
     u, _ = lab.worker(8030 + day)

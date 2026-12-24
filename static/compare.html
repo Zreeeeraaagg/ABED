@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ABED · Sender comparison</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/static/demo.css"><script type="module" src="/static/compare.js"></script>
+<style>
+.split{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.inspector{margin-top:16px}
+#waves{height:198px;display:grid;grid-template-columns:repeat(12,1fr);align-items:end;gap:5px}
+#waves div{min-height:22px;text-align:center;background:#46dfb4;color:#072737;font-weight:bold;border-radius:5px 5px 0 0}
+#waves .slow{background:#ffbd70}
+#ranking{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;text-align:left}
+td,th{padding:8px;border-bottom:1px solid #dae6e8}
+.selected{background:#e0faf3}
+.hint{font-size:14px;color:#486379;margin:10px 0}
+</style></head>
+<body><header><div><b><i></i>ABED</b><span>Peer selection lab</span></div><a href="/static/demo.html">Flash crowd ↗</a></header>
+<main><div class="heading"><div><small>CONTROLLED LINK REVERSAL</small><h1>Which sender wins?</h1></div>
+<div class="actions"><button id="run">Start comparison</button><button disabled id="stop">Stop</button></div></div>
+<p class="intro">Run 12 real WebRTC transfers in this browser. Starting enables two temporary senders with a simulated 1 or 8 ms read delay per chunk. They swap speeds after wave six. This test forces peer discovery and bypasses the receiver cache.</p>
+<section><article class="chart"><h2>Ready time · taller bars mean slower loads</h2><div class="legend"><span>Faster sender chosen</span><span style="display:none"></span><span>Slower sender chosen</span></div><div id="waves"></div><div class="line"><span>Wave 1</span><span>Switch after 6</span><span>12</span></div></article>
+<article><h2>Selection history</h2><p id="detail">Waiting for a comparison.</p><ul id="events" aria-live="polite"></ul><div class="metrics"><div>Faster chosen<b id="wins">—</b></div><div>Peer payload<b id="payload">—</b></div></div></article></section>
+<article class="inspector"><div class="split"><h2>Latest decision</h2><label>Policy <select id="policy"><option value="probe">AACE + probe</option><option value="v1">AACE v1</option><option value="random">Random</option><option value="first">First available</option></select></label></div>
+<p class="hint" id="reason">Each receiver starts with an empty history.</p><div style="overflow:auto"><table id="ranking"></table></div>
+<p class="hint">B speed · R reliability · F freshness · L latency · C capacity · S stability · T trend. Scores use normalized values. The next choice can change after a measured slowdown.</p>
+</article><footer><a href="/">Return to the resource lab</a> · Observed speed includes browser overhead. Faster here means the lower configured delay.</footer></main></body></html>

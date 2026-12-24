@@ -66,13 +66,18 @@ def create_app(runtime=None, assets=ROOT / "assets"):
         return manifest("timetable")
 
     @app.get("/api/metrics")
-    async def metrics():
+    async def metrics(request: Request):
         try:
             sessions, holders, busy = await tracker.call("stats")
         except OFFLINE:
             sessions = holders = busy = 0
         return {
             **app.state.ledger.snapshot(),
+            **(
+                {"gateway": True}
+                if request.headers.get("x-abed-gateway") == "1"
+                else {}
+            ),
             "holders": holders,
             "sessions": sessions,
             "busy": busy,

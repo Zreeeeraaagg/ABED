@@ -5,3 +5,4 @@ websockets==17.4
 trustme==1.2.1
 pydantic==2.14.3
 redis==6.4.0
+aiohttp==3.14.5

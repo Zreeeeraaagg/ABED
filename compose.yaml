@@ -1,0 +1,66 @@
+name: abed
+x-app: &app
+  build: .
+  image: abed:day06
+  restart: unless-stopped
+  networks: [backend]
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  tmpfs: [/tmp]
+  volumes: [catalog:/srv/data]
+  environment:
+    ABED_REDIS_URL: "redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0"
+    ABED_SECRET: "${ABED_SECRET:?set ABED_SECRET}"
+    ABED_NAMESPACE: campus
+  depends_on:
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD","python","-c","import json,urllib.request as r; assert json.load(r.urlopen('http://127.0.0.1:8000/api/metrics',timeout=2))['ready']"]
+    interval: 5s
+    timeout: 4s
+    retries: 10
+services:
+  redis:
+    image: redis:8.2.10-alpine
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      REDISCLI_AUTH: "${REDIS_PASSWORD:?set REDIS_PASSWORD}"
+    command: ["sh","-ec","exec redis-server --save '' --appendonly no --requirepass \"$$REDISCLI_AUTH\""]
+    healthcheck:
+      test: ["CMD-SHELL","redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+  worker-a: *app
+  worker-b: *app
+  gateway:
+    image: abed:day06
+    build: .
+    restart: unless-stopped
+    command: ["python","-m","ops.gateway"]
+    networks: [backend,frontend]
+    read_only: true
+    cap_drop: [ALL]
+    ports: ["${ABED_LISTEN:-127.0.0.1}:8443:8443"]
+    environment:
+      ABED_WORKERS: http://worker-a:8000,http://worker-b:8000
+      ABED_PORT: 8443
+      ABED_BIND: 0.0.0.0
+      ABED_CERT: /tls/fullchain.pem
+      ABED_KEY: /tls/privkey.pem
+    volumes:
+      - "${ABED_TLS_DIR:?provide TLS directory}:/tls:ro"
+    depends_on:
+      worker-a:
+        condition: service_healthy
+      worker-b:
+        condition: service_healthy
+networks:
+  backend:
+    internal: true
+  frontend: {}
+volumes:
+  catalog: {}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABED · Live flash crowd</title><link rel="stylesheet" href="/static/demo.css"><script type="module" src="/static/demo.js"></script></head>
+<body><header><div><b><i></i>ABED</b><span>Delivery monitor</span></div><div><a href="/static/compare.html">Compare senders</a><a href="/">Resource lab ↗</a></div></header>
+<main>
+<div class="heading"><div><small>LIVE EXPERIMENT &nbsp; / &nbsp; CAMPUS NOTICE</small><h1>Flash crowd</h1></div>
+<div class="actions"><button id="go" disabled>Run live demo</button><button id="stop" disabled>Stop</button></div></div>
+<p class="intro">One verified sender and four receivers share this browser. Run the demo to enable local peer sharing for this session. The seed withdraws automatically.</p>
+<section class="top">
+<article class="chart">
+<div class="line"><h2>Demand · last 60 seconds</h2><strong id="state" role="status">Connecting</strong></div>
+<div class="legend"><span>Notice</span><span>Timetable</span><span>Threshold · 8</span><b id="trigger" role="status"></b></div>
+<svg viewBox="0 0 700 211" aria-label="Live server count of requests in the last ten seconds">
+<g id="grid"></g><path id="area"/><path id="hot"/><path id="quiet"/>
+<g fill="#adc5d7"><text x="35" y="205">−60 s</text><text x="348" y="205">−30 s</text><text x="650" y="205">Now</text></g>
+</svg>
+<div class="metrics"><div>Loads / 10 s<b id="count">—</b></div><div>Mode epoch<b id="epoch">—</b></div><div>Senders<b id="holders">—</b></div><div>Quiet file<b id="other">—</b></div></div>
+</article>
+<article class="steps"><h2>Live sequence</h2>
+<ol id="steps"><li>Fetch from origin</li><li>Verify a local cache hit</li><li>Trigger a burst at 4 loads/s</li><li>Deliver over WebRTC</li><li>Withdraw sender and recover</li><li>Return to normal</li></ol>
+<p id="detail" role="status">Waiting for tracker</p></article></section>
+<section class="bottom"><article><div class="line"><h2>Verified payload</h2><a id="open" hidden download="notice.bin">Open notice ↓</a></div>
+<div id="meter"><div></div><div></div><div></div></div>
+<div class="metrics"><div>Origin<b id="origin">0 B</b></div><div>Peer<b id="peer">0 B</b></div><div>Cache<b id="cache">0 B</b></div><div>Verified<b id="done">0</b></div></div>
+<p id="summary">Only completed, verified files count toward these totals.</p>
+</article>
+<article><h2>Event log</h2><ul id="events" aria-live="polite"></ul></article></section>
+<footer>Assistance starts at 8 loads in a rolling 10 s window. It ends after 15 continuous seconds at 3 loads or fewer. Traffic on other tabs counts too.</footer>
+</main></body></html>

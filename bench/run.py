@@ -1,4 +1,4 @@
-"""Validate the Day 6 schedule and assign unique arm-local request IDs. No live traffic."""
+"""Validate the Day 6 schedule and assign unique arm-local request IDs. Live traffic requires an explicit profile option."""
 
 from pathlib import Path
 import csv
@@ -25,6 +25,13 @@ def loads(path):
 
 
 if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:]:
+        from bench.experiment import main
+
+        main()
+        raise SystemExit
     data = list(loads(Path(__file__).with_name("day06-arrivals.csv")))
     print(
         len(data),

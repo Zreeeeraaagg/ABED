@@ -1,0 +1,13 @@
+**
+!requirements-linux.lock
+!abed/**
+!static/**
+!assets/timetable.pdf
+!bench/__init__.py
+!bench/fixtures.py
+!ops/__init__.py
+!ops/gateway.py
+!server.py
+**/__pycache__/
+**/*.pem
+**/*.key

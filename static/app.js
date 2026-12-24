@@ -43,6 +43,11 @@ async function metrics() {
   try {
     const res = await fetch("/api/metrics", {cache:"no-store"});
     const data = await res.json();
+    if(data.gateway){
+      const global=await fetch("/gateway/metrics",{cache:"no-store"}).then(r=>r.json());
+      data.origin_bytes=global.bytes;
+      data.origin_requests=global.gets;
+    }
     el("total").textContent = fmt(data.origin_bytes);
     el("holders").textContent = data.holders;
     el("gets").textContent = data.origin_requests;
