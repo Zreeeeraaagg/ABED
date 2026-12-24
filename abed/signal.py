@@ -18,6 +18,19 @@ def nonce():
     return secrets.token_hex(16)
 
 
+class Attempt(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    attempt_id: Identifier
+    request_id: Identifier
+    payload: int = Field(ge=0, le=8388608)
+    success: bool
+
+
+class Batch(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    attempts: list[Attempt] = Field(min_length=1, max_length=4)
+
+
 class Reservation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     request_id: Identifier
@@ -61,6 +74,28 @@ def install(app, t, catalog):
             catalog.object(v)
         except (KeyError, TypeError):
             raise HTTPException(404, "Unknown version") from None
+
+    @app.post("/v1/events/batch")
+    async def batch(req: Request, body: Batch):
+        i = auth(req)
+        accepted = 0
+        try:
+            if not t.ready or not await t.db.exists(t.prefix + "owner:" + i):
+                raise HTTPException(403)
+            for row in body.attempts:
+                if await t.db.set(
+                    t.prefix + "attempt:" + i + ":" + row.attempt_id,
+                    "1",
+                    nx=True,
+                    ex=120,
+                ):
+                    await asyncio.to_thread(
+                        app.state.ledger.record, "attempt", **row.model_dump()
+                    )
+                    accepted += 1
+        except OFFLINE:
+            raise HTTPException(503) from None
+        return {"accepted": accepted}
 
     @app.post("/v1/enroll")
     async def enroll(req: Request, body: dict):
@@ -111,7 +146,18 @@ def install(app, t, catalog):
                     raise HTTPException(403)
                 if rows == -2:
                     raise HTTPException(429)
-                peers = [dict(peer_id=a, session_epoch=b, free=c) for a, b, c in rows]
+                peers = [
+                    dict(
+                        peer_id=a,
+                        session_epoch=b,
+                        free=c,
+                        age_ms=d,
+                        active=4 - c,
+                        version=body.version,
+                        consent=True,
+                    )
+                    for a, b, c, d in rows
+                ]
             return dict(**result, peers=peers)
         except OFFLINE:
             return plain

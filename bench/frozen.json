@@ -1,0 +1,103 @@
+{
+  "admit_new_senders": false,
+  "alpha": 0.25,
+  "alternates": 1,
+  "blocks": [
+    4100,
+    4129
+  ],
+  "candidates": 16,
+  "chunk_bytes": 4096,
+  "clock_seconds": 100,
+  "consent": 1,
+  "credit": 4,
+  "deadline_ms": [
+    15000,
+    60000
+  ],
+  "decision_input": "3893bd31540c38f63b568c1c76992a59e80bbce115039b96568ec1011f7d61d4",
+  "discovery_ms": 150,
+  "estimators": {
+    "bootstrap": 10000,
+    "latency": "one-sided upper 95th percentile of median paired p95 ratios",
+    "origin": "ratio of sums with and without both seed charges",
+    "percentiles": "nearest rank",
+    "seed": 7190,
+    "sensitivity": "assign every unsuccessful arrival 15000 ms",
+    "success": "resample paired block rates"
+  },
+  "fast": "block parity",
+  "force_miss": true,
+  "freshness_ms": 15000,
+  "high": 8,
+  "history_ms": 120000,
+  "hold_ms": 15000,
+  "inputs": {
+    "abed/lua/detect.lua": "2170d255b06f71bbbd7b1d37f05524b265a41497ec02cec12d53ed30203ff50e",
+    "abed/lua/lease.lua": "da68f55caff813b6ad8ac8d289da35abaf7071c0cfc8c448b5a16232eb371676",
+    "assets/timetable.pdf": "b8b640506fddf6401292a7de40ade3b4090bbabaae33c1303c7be4b209dd2ec4",
+    "bench/fixtures.py": "d3e78a63d9d52e8737eafc29609efef6df8b596d767973d781f9f14746efeaf4",
+    "bench/lane.js": "15cb636c0d2c77288dac68b619d22faa91110fc077165b5aa1efcea5e7d07a56",
+    "static/peers.js": "59f59d5fbaed73fb24d637f055e6b96bd9e26d8da0e5ada928ed47ba847cc7dc",
+    "static/sdk/aace.js": "97ddecf75560655673e176e58b0af5208f921672dbf2639021f75d1548942c1f",
+    "static/sdk/channel.js": "737138696ef7212ab11937c29051b357a3cc08291405318e58dc2317ee9aff34",
+    "static/sdk/client.js": "01ec5312ccc1258f2e3aacf152812303a5c5116b89b09e8bff84664718207ce3",
+    "static/sdk/control.js": "676584f6820cf8658f1e3cfee4e10746ead3b4c28e5ca99c4d595aa31adf579b",
+    "static/sdk/history.js": "e57a05663908ce1e2ba7aaed7b852ca7d6d0ab9b7d098b848bdd0c8c520b9678",
+    "static/sdk/scheduler.js": "0efded47180aa3d2ce2e2c3246ecc3e8259dc498dd487b32cd5e68344ac8d4d2"
+  },
+  "lease_ms": 8000,
+  "live": 32,
+  "low": 3,
+  "merge": false,
+  "notice": "338da72a28aa5b9d98eaa139c83a8ab5b564eb7bd6171e2bd6b17ea109e6ad87",
+  "pilot_blocks": [
+    3100,
+    3109
+  ],
+  "policies": [
+    "first",
+    "random",
+    "v1",
+    "probe",
+    "no-explore",
+    "no-series"
+  ],
+  "policy": "probe",
+  "prior_reliability": 0.75,
+  "progress_ms": 500,
+  "queue": 32,
+  "rank_floor": 0.35,
+  "rate_Bps": 1048576,
+  "receivers": 4,
+  "renew_ms": 3000,
+  "schedule": "df3ab59ea8ae0aa1b83edc1c4edbcf4438e2c0eae797117184488f83c7a89552",
+  "schema": 1,
+  "seed_count": 2,
+  "seed_delays_ms": [
+    1,
+    8
+  ],
+  "selection": "lowest stable-link mean of probe, v1, random, first",
+  "setup_ms": 750,
+  "simultaneous_senders": 1,
+  "slots": 4,
+  "stable_mean_ms": {
+    "first": 381.6350000007699,
+    "no-explore": 362.1539583337804,
+    "no-series": 345.77791666537524,
+    "probe": 351.08395833385487,
+    "random": 356.34875000069536,
+    "v1": 378.2739583325883
+  },
+  "weights": [
+    0.25,
+    0.25,
+    0.1,
+    0.15,
+    0.1,
+    0.1,
+    0.05
+  ],
+  "window_ms": 10000
+}

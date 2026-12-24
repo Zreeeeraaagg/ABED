@@ -1,3 +1,6 @@
+import {rank,features,score} from "./aace.js";
+import {History} from "./history.js";
+import {post} from "./control.js";
 import {schedule} from "./scheduler.js";
 import {repair} from "./recovery.js";
 import {observe} from "./control.js";
@@ -8,7 +11,13 @@ import {VerifiedCache, cacheKey} from "./cache.js";
 
 export async function manifestFor(rid, signal) {
   if (!/^(notice|timetable|sample1m|sample8m)$/.test(rid)) throw Error("Unknown resource");
-  const response = await fetch("/v1/catalog/" + rid, {signal,cache:"no-store"});
+  const read=()=>fetch("/v1/catalog/"+rid,{signal,cache:"no-store"});
+  const response=await read().catch(async err=>{
+    if(err.name!=="TypeError")throw err;
+    await new Promise(r=>setTimeout(r,80));
+    signal?.throwIfAborted();
+    return read();
+  });
   if (response.status !== 200) throw Error("Manifest unavailable");
   const bytes = await readBody(response, 160000, false, signal);
   return validateManifest(JSON.parse(new TextDecoder().decode(bytes)), rid);
@@ -58,6 +67,10 @@ function subscribe(map, key, create, signal, subscriber) {
 }
 
 export class Delivery {
+  history=new History();
+  selector="probe";
+  random=Math.random;
+  get sessionId(){return this.#net?.self;}
   #reads = new Map();
   #transfers = new Map();
   #cache;
@@ -98,10 +111,12 @@ export class Delivery {
     this.#net = null;
   }
 
-  async load(rid, {policy="auto", consent=false, signal, progress, manual=false, credit=4, deadlineMs} = {}) {
+  async load(rid, {policy="auto", consent=false, signal, progress, manual=false, credit=4, deadlineMs, selector=this.selector, parallel=manual?2:1, trial=null} = {}) {
     if (![1,4,8].includes(credit) || !["auto","whole","chunks"].includes(policy) || (deadlineMs!==undefined && (!Number.isFinite(deadlineMs) || deadlineMs <= 0)))
       throw TypeError("Invalid policy or deadline");
     const event = this.events.start(rid, policy);
+    if(![1,2].includes(parallel))throw Error("Invalid sender limit");
+    if(trial)event.request_id=trial.id;
     const local = new AbortController();
     const cancel = () => local.abort(new DOMException("Delivery canceled","AbortError"));
     const timeout=()=>local.abort(new DOMException("Deadline exceeded","TimeoutError"));
@@ -111,7 +126,7 @@ export class Delivery {
     const active = local.signal;
     let result;
     try {
-      const {value:m} = await subscribe(this.#reads,rid,
+      const {value:m} = await subscribe(this.#reads,trial?.id??rid,
         task => manifestFor(rid,task.controller.signal),active,{});
       event.version = m.version;
       if(deadlineMs===undefined && m.size>1048576){
@@ -120,11 +135,11 @@ export class Delivery {
       }
       const peer = consent && this.#net?.manifest.version === m.version && this.#net.manifest.rid === rid
         ? this.#net : null;
-      const decision=observe(m,event.request_id,peer,Boolean(this.#cache.peek(m)));
+      const decision=observe(m,event.request_id,peer,!trial&&Boolean(this.#cache.peek(m)));
       decision.then(d=>{if(peer && this.#net===peer) this.onDecision?.(d);});
-      const key = [cacheKey(m),policy,manual,credit,peer ? this.#epoch : "private"].join(":");
+      const key = [cacheKey(m),policy,manual,credit,selector,parallel,trial?.id,peer ? this.#epoch : "private"].join(":");
       const {value,task} = await subscribe(this.#transfers,key,
-        t => this.#transfer(t,m,policy,peer,event,decision,manual,credit),active,{event,progress});
+        t => this.#transfer(t,m,policy,peer,event,decision,manual,credit,selector,parallel,trial),active,{event,progress});
       active.throwIfAborted();
       // Only one successful subscriber owns the accounting debit for this transfer.
       event.shared = Boolean(task.charged);
@@ -151,10 +166,10 @@ export class Delivery {
     return result;
   }
 
-  async #transfer(task,m,policy,net,owner,decision,manual,credit) {
+  async #transfer(task,m,policy,net,owner,decision,manual,credit,selector,parallel,trial) {
     const signal = task.controller.signal;
     const auto = policy === "auto";
-    if (auto) {
+    if (auto && !trial) {
       const hit = await this.#cache.get(m,signal);
       signal.throwIfAborted();
       if (hit) {
@@ -199,16 +214,37 @@ export class Delivery {
     };
     let note = "";
     const attempts=[];
+    let choice,control;
+    const learn=()=>{
+      if(!choice)return;
+      for(const a of attempts){
+        this.history.update(a);
+        const r=choice.rows.find(row=>row.id===a.peer);
+        if(!r)continue;
+        if(a.outcome==="conflict")r.p.free=0;
+        r.outcome=a.outcome;
+        r.bytes=a.bytes;
+        r.updated=score(features(r.p,this.history.get(r.id),selector==="no-series"));
+      }
+      if(attempts.length && net.token){
+        const batch=attempts.map(a=>({attempt_id:a.attempt,request_id:a.request_id,
+          payload:a.bytes,success:a.outcome==="complete"}));
+        post("events/batch",{attempts:batch},net.token,1000).catch(()=>{});
+      }
+      try{this.onRanking?.(choice);}catch{}
+    };
     const until=owner.scheduled_ms+750;
     try {
       if (auto && net && net === this.#net) {
         try {
-          const result=await decision;
+          const result=control=await decision;
           signal.throwIfAborted();
-          if(manual || result.mode==="assisted")
-            await schedule(net,assembled,result.peers,owner,
+          if(manual || result.mode==="assisted"){
+            choice=rank(result.peers,this.history,selector,{version:m.version,self:net.self,random:this.random});
+            await schedule(net,assembled,choice.rows.map(r=>r.p),owner,
               AbortSignal.any([signal,AbortSignal.timeout(m.size>1048576?45000:10000)]),
-              manual==="legacy"?1:credit,notify,until,attempts);
+              manual==="legacy"?1:credit,notify,until,attempts,parallel);
+          }
           if(attempts.length && assembled.committed<m.chunks.length)note="Peer interrupted";
         }
         catch { signal.throwIfAborted(); note = "Peer interrupted"; }
@@ -233,16 +269,17 @@ export class Delivery {
       }
       signal.throwIfAborted();
       const blob = await assembled.finish();
-      const tier = await this.#cache.storeVerified(m,blob,signal);
+      const tier = trial?"trial":await this.#cache.storeVerified(m,blob,signal);
       signal.throwIfAborted();
-      this.#advertise(m);
+      if(!trial)this.#advertise(m);
       const bytes = {...assembled.counts,cache:0};
       const source = bytes.peer ? (bytes.origin ? "Peer + Origin" : "Peer") : "Origin";
       if (tier === "memory") note = (note ? note+" · " : "")+"Memory only";
-      return {blob,tier,source,bytes,note,attempts};
+      return {blob,tier,source,bytes,note,attempts,choice,control:control??(trial?await decision:null)};
     } finally {
       signal.removeEventListener("abort",stop);
       account(-m.size);
+      learn();
       if(attempts.length)this.onAttempts?.(attempts);
       this.#peakHash = Math.max(this.#peakHash,assembled.peakHashBytes);
     }

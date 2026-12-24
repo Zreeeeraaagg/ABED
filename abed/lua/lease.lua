@@ -41,7 +41,7 @@ if op=='stats' or op=='find' then
    n=n+1
    local busy=call('ZCARD',slots(i))
    used=used+busy
-   if i~=id and busy<4 and #out<10 then table.insert(out,{i,string.match(o,':(.+)$'),4-busy}) end
+   if i~=id and busy<4 and #out<16 then table.insert(out,{i,string.match(o,':(.+)$'),4-busy,15000-call('PTTL',p..'owner:'..i)}) end
   end
  end
  if op=='stats' then return {call('ZCARD',sessions),n,used} end
@@ -84,3 +84,5 @@ else return 0 end
 call('ZADD',k,t+8000,lease)
 call('PEXPIRE',k,9000)
 return 1
+
+

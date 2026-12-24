@@ -107,6 +107,8 @@ class Lab:
                 "127.0.0.1",
                 "--port",
                 str(p),
+                "--loop",
+                "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto",
                 "--ws-max-size",
                 "32768",
                 "--log-level",

@@ -8,8 +8,11 @@ import json
 import os
 import re
 import time
-
+import threading
 from bench.fixtures import payload
+
+_catalog_io = threading.RLock()
+
 
 CHUNK = int(os.environ.get("ABED_CHUNK", "4096"))
 if CHUNK not in (4096, 8192):
@@ -26,11 +29,12 @@ PUBLIC = {
 
 def during_replace(operation, *args):
     """Windows can deny either side of a simultaneous open and rename."""
-    for attempt in range(9):
+    for attempt in range(32):
         try:
-            return operation(*args)
+            with _catalog_io:
+                return operation(*args)
         except PermissionError:
-            if os.name != "nt" or attempt == 8:
+            if os.name != "nt" or attempt == 31:
                 raise
             time.sleep(min(0.002 * (2**attempt), 0.05))
 

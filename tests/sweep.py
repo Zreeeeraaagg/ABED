@@ -12,7 +12,7 @@ init = """async rid=>{
  await sdk.join(m);
 }"""
 receive = """async credit=>{
- const {event,attempts}=await sdk.load(m.rid,{manual:true,consent:true,credit});
+ const {event,attempts}=await sdk.load(m.rid,{manual:true,selector:"first",consent:true,credit});
  return {event,attempts,chunk:m.chunk_size,hash:m.chunks[0]};
 }"""
 

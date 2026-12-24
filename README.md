@@ -1,6 +1,12 @@
-# ABED · Day 4 · WebRTC delivery and sparse recovery
+# ABED · Day 5 · Adaptive peer selection
 
 ABED is a campus file delivery prototype. It measures how browser caching and opt-in peer transfers affect HTTP traffic while verifying each file against its published SHA-256 digest.
+
+## Run the checkpoint
+
+On the prepared computer run **.\run.cmd**, open http://127.0.0.1:8035 and leave the terminal running. Stop with Ctrl+C. To compare rankings use a separate fresh browser context for each sender and another one for the receiver. Select the same file in all three. Allow sharing and load once on both senders, then choose the diagnostic peer mode on the receiver. Read the selection table after completion. Automatic mode requires high demand and uses one sender with one alternate. Diagnostic mode also allows two simultaneous peers.
+
+The paired pilot is the repeatable way to observe learning across uncached transfers and a known speed reversal. See the reproduction commands below.
 
 ## Implementation stages
 
@@ -10,6 +16,7 @@ ABED is a campus file delivery prototype. It measures how browser caching and op
 | [day-02](https://github.com/Zreeeeraaagg/ABED/tree/day-02) | Add the verified browser cache and shared transfers |
 | [day-03](https://github.com/Zreeeeraaagg/ABED/tree/day-03) | Detect demand bursts and coordinate peer sessions with Redis |
 | [day-04](https://github.com/Zreeeeraaagg/ABED/tree/day-04) | Schedule WebRTC transfers and recover missing HTTP ranges |
+| [day-05](https://github.com/Zreeeeraaagg/ABED/tree/day-05) | Learn from verified peer transfers, compare selectors and freeze the stable policy |
 
 Each branch is a complete checkpoint. Clone the repository and use **git switch day-01** to start at the baseline. Run **git switch main** to return to the latest implementation. The tests generate local evidence in reports/. Use a fresh virtual environment when switching stages.
 
@@ -25,34 +32,28 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m pip install --require-hashes --only-binary=:all: -r requirements-win.lock
 & $py -m playwright install chromium --only-shell
 & $py -m pip check
-& $py labstack.py 8034
+& $py labstack.py 8035
 ~~~
 
-## Demo
+## Ranking and controls
 
-Double-click **run.cmd** and open http://127.0.0.1:8034. Leave the terminal open. Stop with Ctrl+C. The launcher starts an authenticated loopback Redis and a single Uvicorn worker. The tracker is ephemeral. The public catalog and per-process logs persist in .runtime. Both checkpoints use independent origins, catalogs and tracker namespaces.
+The SDK ranks up to 16 consented, fresh, version-matched candidates with capacity. The tracker checks availability again when reserving a slot. In table order, **B R F L C S T** denote goodput, reliability, freshness, ping latency, capacity, stability and trend. Each normalized value is clipped, shaped and weighted. Unknown utilities start at 0.5, reliability at 0.75. The score penalizes jointly low reliability and stability. The history retains eight successful rates and uses a 0.25 exponential update. It expires after two minutes without observations. Goodput excludes channel setup.
 
-1. Open the timetable, opt into sharing and wait for Connected. Load once to seed the file. Only a verified in-memory copy is advertised.
-2. Use another browser profile or a private window with a separate cache. Opt in and choose **Diagnostic · force peer** to bypass the demand threshold. A cached file still wins. To see transfer traffic, start with an empty profile.
-3. For the automatic demo, start a new run and click Load eight times in ten seconds on the seed. Cache hits count. Load the same file with Automatic in a fresh opted-in profile while assisted. Switch to the notice to see an independent mode. The dashboard refreshes every 2.5 seconds. A quiet timetable returns to normal after the rolling count stays at three or below for 15 seconds.
-4. Uncheck sharing or release memory to withdraw. Export JSONL from the history. Compare issued bytes with the terminal event. Browser storage can survive a reload. An opt-out keeps ordinary HTTP and verified cache available.
+AACE v1 orders by score. Probe tries unseen senders in a two-peer pool, excludes known scores below 0.35, and weighs the score by the square root of relative last goodput. A drop below half the previous rate prompts an alternate trial. The selection inspector reports why a peer was tried and how the observation changed its score. Cancellations, conflicts and unused reservations are neutral. HTTP rescue cannot improve a peer's reliability.
 
 ## Reproduce
 
-Run PowerShell in this directory. Use the environment created above.
+Use the Python variable from setup. From a prepared checkpoint without a local virtual environment, set $py to the executable used by run.cmd.
 
 ~~~powershell
-$py = ".\.venv\Scripts\python.exe"
-& $py -m pip check
-& $py verify.py
 & $py verify.py --extended
 & $py tools/check_ui.py
-& $py -m tools.report
+& $py tests/test_score.py
+& $py -u -m bench.selector
+& $py -m bench.freeze
 ~~~
 
-The normal suite includes unit, real Redis, legacy, automatic, browser, workload and integration checks. Extended adds the 15 two-worker trials with real idle waits and isolated worker and Redis loss. It also runs the credit sweep and long-transfer checks. These runs regenerate evidence, so keep a copy of reports before reproducing. The UI check requires the launcher port to be free. The source and measurements are local. No hosted service or device trust changes are needed.
-
-For an existing private Redis instance, set ABED_REDIS_URL, a random ABED_SECRET shared across workers and a unique ABED_NAMESPACE in the server environment, then use python -m uvicorn server:app --host 127.0.0.1 --port 8034 --ws-max-size 32768. Without Redis, direct Uvicorn runs provide only the HTTP and cache paths. The launcher and test harness always allocate their own loopback services. Do not expose the lab server to the internet. Use a trusted secure origin with matching Host and Origin for a LAN trial. The signaling token binds an opted-in session, not a university identity. No TURN service is configured.
+The 180 pilot cells take tens of minutes. Fresh Chromium processes isolate policies. Each cell has two seeds, four receivers and twelve waves. Completed blocks in reports/day05/blocks are resumable. Compare pilot.csv with the paired random control. The freeze selects the lowest stable mean among first, random, v1 and probe. Two ablations measure the effect of exploration and the stability/trend terms. An independent pilot belongs in a new working copy with the original frozen files archived. The freeze refuses to overwrite a different result.
 
 ## Code and evidence
 
@@ -66,9 +67,9 @@ For an existing private Redis instance, set ABED_REDIS_URL, a random ABED_SECRET
 - Automatic uses cache, then up to two senders in assisted mode, then only missing origin bytes. Diagnostic forces a peer lookup on a miss. Legacy preserves the one-credit sequential regression. Forced origin controls bypass cache reads. Use `sdk.load("timetable",{manual:true,consent:true,credit:4})` after joining the manifest to exercise the scheduler directly. Credits 1, 4 and 8 are supported.
 - static/peers.js opens an ordered reliable abed.v1 channel per attempt. static/sdk/channel.js sends a 14-byte network-order envelope, checks lengths, indices, sequence and negotiated message limit, and pauses at 128 KiB until 32 KiB. The receiver binds a channel to a lease and version. static/sdk/scheduler.js estimates finish time as RTT plus (queued bytes + next bytes) divided by measured bytes per second. It invalidates generations before reassigning interrupted work.
 - Discovery uses 150 ms. Setup has a shared 750 ms budget for two channels plus at most one replacement. No progress for 500 ms retires that attempt. Default deadlines depend on pinned size, 15 seconds through 1 MiB and 60 seconds above it through 8 MiB. Peer work is capped at 10 or 45 seconds to preserve time for repair.
-- static/sdk/recovery.js merges contiguous holes, checks status, ETag, encoding and exact Content-Range and verifies the final SHA-256. A full 200 response to a range must independently match the pinned file. Overlapping payload counts as discarded. Origin and peer counters are accepted bytes. Attempt rows identify setup, first byte, verified indices, received bytes and outcome. The UI exports up to 200 recent terminal records plus 200 attempt rows. Day 5 can consume reports/day04/attempts.jsonl.
+- static/sdk/recovery.js merges contiguous holes, checks status, ETag, encoding and exact Content-Range and verifies the final SHA-256. A full 200 response to a range must independently match the pinned file. Overlapping payload counts as discarded. Origin and peer counters are accepted bytes. Attempt rows identify setup, first byte, verified indices, received bytes and outcome. The UI exports up to 200 recent terminal records plus 200 attempt rows. See reports/day04/attempts.jsonl for transport details.
 - Run tests/browser_recovery.py for masks.csv, takeover.json, attempts.jsonl and recovery.png. Run tests/sweep.py for the 18-cell pilot. It starts new servers for 4096 and 8192 byte manifests. Keep one geometry per namespace. Run tests/transfer_limits.py for live renewal, slow takeover, 8 MiB transfers and cancellation. tests/handoff.py accepts chromium or firefox. Use separate browser installations for optional engines. A single timing per pilot cell cannot establish a production optimum.
 
 ## Engineering references
 
-The project plan on pages 7–10 of ABED-Six-Day-Implementation-Plan.pdf supplies the acceptance thresholds. The demand script adapts the local master study attachment. The design uses [atomic Redis scripts](https://redis.io/docs/latest/develop/programmability/eval-intro/) and accounts for [Pub/Sub at-most-once delivery](https://redis.io/docs/latest/develop/pubsub/). The transport checks follow [data channel buffer notifications](https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel/bufferedAmountLowThreshold) and [HTTP range requests](https://www.rfc-editor.org/rfc/rfc9110.html#section-14).
+The project plan on pages 7–14 of ABED-Six-Day-Implementation-Plan.pdf supplies the acceptance thresholds. The demand script adapts the local master study attachment. The design uses [atomic Redis scripts](https://redis.io/docs/latest/develop/programmability/eval-intro/) and accounts for [Pub/Sub at-most-once delivery](https://redis.io/docs/latest/develop/pubsub/). The transport checks follow [data channel buffer notifications](https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel/bufferedAmountLowThreshold) and [HTTP range requests](https://www.rfc-editor.org/rfc/rfc9110.html#section-14).

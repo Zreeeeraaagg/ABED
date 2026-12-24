@@ -5,6 +5,7 @@ import secrets
 from pathlib import Path
 from contextlib import suppress
 from redis.asyncio import Redis
+from redis.asyncio.connection import Connection
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
@@ -12,6 +13,17 @@ from .demand import detect
 
 SCRIPT = (Path(__file__).parent / "lua/lease.lua").read_text()
 OFFLINE = (RedisError, OSError, TimeoutError)
+
+
+class CheckedConnection(Connection):
+    """Guard the redis-py 6.4 timed write after a selector socket disconnect."""
+
+    async def _send_packed_command(self, command):
+        # wait_for can yield between pool checkout and the actual writelines.
+        # A closed Python 3.12 selector transport has already cleared _write_ready.
+        if self._writer is None or self._writer.is_closing():
+            raise ConnectionResetError("Redis connection closed before write")
+        await super()._send_packed_command(command)
 
 
 class Tracker:
@@ -33,6 +45,7 @@ class Tracker:
             return Redis.from_url(
                 self.url,
                 decode_responses=True,
+                connection_class=CheckedConnection,
                 socket_timeout=timeout,
                 socket_connect_timeout=0.15,
                 retry=Retry(NoBackoff(), 0),

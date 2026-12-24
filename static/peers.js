@@ -119,30 +119,37 @@ export class PeerNetwork {
     }catch{this.close(pc);}
   }
 
-  async open(peer,id,signal,until){
+  async open(peer,id,signal,until,attempt){
     signal.throwIfAborted();
     const ws=this.ws,pc=this.connection();
     const abort=new AbortController();
     const die=()=>{abort.abort();this.close(pc);};
     const setup=setTimeout(die,Math.max(0,until-performance.now()));
     signal.addEventListener("abort",die,{once:true});
-    let lease;
+    let lease,stage="reservation";
     try{
-      lease=await reserve(this,peer,id,die);
+      lease=await reserve(this,peer,id,die,attempt);
       abort.signal.throwIfAborted();
+      stage="offer";
       const channel=pc.createDataChannel("abed.v1",{ordered:true});
       channel.binaryType="arraybuffer";
       const sdp=await localSDP(pc,await pc.createOffer(),abort.signal);
+      stage="answer";
       const answer=await this.message("ANSWER",750,abort.signal,()=>
         ws.send(JSON.stringify({type:"OFFER",...lease,sdp})),lease.lease_id);
+      stage="ice";
       await pc.setRemoteDescription({type:"answer",sdp:answer.sdp});
       if(channel.readyState!=="open")await waitFor(channel,"open",750,undefined,abort.signal);
       abort.signal.throwIfAborted();
-      return {pc,channel,lease,close:()=>{die();return lease.release();}};
+      stage="ping";
+      const stamp=performance.now();
+      await waitFor(channel,"message",500,e=>e.data==="pong",abort.signal,()=>
+        channel.send(JSON.stringify({seq:0,index:-1,lease:lease.lease_id,version:this.manifest.version})));
+      return {pc,channel,lease,ping_ms:performance.now()-stamp,close:()=>{die();return lease.release();}};
     }catch(error){
       die();
       lease?.release();
-      throw error;
+      throw Object.assign(Error(error.message),{stage});
     }finally{
       clearTimeout(setup);
       signal.removeEventListener("abort",die);

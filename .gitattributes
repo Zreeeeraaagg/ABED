@@ -1,0 +1,3 @@
+# Preserve raw lock, fixture, schedule and implementation hashes on checkout.
+* -text
+*.pdf binary

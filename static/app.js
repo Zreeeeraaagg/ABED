@@ -1,3 +1,4 @@
+import {inspect} from "./sdk/inspector.js";
 import {Delivery, manifestFor} from "./sdk/client.js";
 
 const el = id => document.getElementById(id);
@@ -10,6 +11,8 @@ const client = new Delivery(run, record, status => el("sharing").textContent = s
 let current, view = 0, controller, url;
 el("run").textContent = "Run " + run.slice(0, 8);
 
+client.onRanking=inspect;
+el("selector").onchange=()=>client.selector=el("selector").value;
 client.onAttempts=rows=>{attempts.unshift(...rows);attempts.length=Math.min(attempts.length,200);};
 client.onDecision=d=>el("candidates").textContent="Last lookup · "+d.peers.length+" candidates · "+d.peers.reduce((a,p)=>a+p.free,0)+" free slots";
 function record(event) {

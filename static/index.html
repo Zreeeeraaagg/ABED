@@ -10,7 +10,7 @@
 <body>
 <header><div class="wrap mast">
   <div class="brand"><i aria-hidden="true"></i>ABED</div>
-  <span>Campus delivery lab</span><b class="badge">Day 04 · Peer delivery</b>
+  <span>Campus delivery lab</span><b class="badge">Day 05 · Adaptive selection</b>
 </div></header>
 <main class="wrap">
   <div class="heading"><div><h1>Resource delivery</h1><p>Choose a public file and trace how it reaches this browser.</p></div>
@@ -45,7 +45,14 @@
       <small>Server totals since startup</small>
     </section>
   </div>
-  <section class="card delivery" aria-live="polite">
+  <section class="card inspector">
+ <div class="split"><h2>Peer selection</h2><select aria-label="Peer selection" id="selector" style="width:auto">
+ <option value="probe">AACE + probe</option><option value="v1">AACE v1</option><option value="random">Random</option><option value="first">First available</option></select></div>
+ <p id="reason" class="hint">Enable sharing and request a file to inspect a peer decision.</p>
+ <div style="overflow:auto"><table id="ranking"></table></div>
+ <p class="hint">B speed · R reliability · F freshness · L latency · C capacity · S stability · T trend</p>
+</section>
+<section class="card delivery" aria-live="polite">
     <div class="split"><h2>Last delivery</h2><span id="source">Ready</span></div>
     <progress id="progress" max="1" value="0" aria-label="Verified bytes"></progress>
     <p id="detail">Load a resource to verify its contents.</p>

@@ -10,12 +10,14 @@ export async function post(path,body,token,ms=150) {
 export function observe(m,id,net,memory) {
   const body={rid:m.rid,version:m.version,request_id:id,
     cache_state:memory?"memory":"unknown",consent:Boolean(net?.token)};
-  return post("loads",body,net?.token).catch(()=>({mode:"normal",peers:[]}));
+  const start=performance.now();
+  return post("loads",body,net?.token).catch(()=>({mode:"normal",peers:[],offline:true}))
+    .then(d=>({...d,decision_ms:performance.now()-start}));
 }
 
-export async function reserve(net,peer,id,cancel) {
+export async function reserve(net,peer,id,cancel,attempt_id) {
   const token=net.token;
-  const reservation={request_id:id,attempt_id:crypto.randomUUID(),version:net.manifest.version,
+  const reservation={request_id:id,attempt_id,version:net.manifest.version,
     peer_id:peer.peer_id,session_epoch:peer.session_epoch};
   const call=op=>post("reservations"+op,reservation,token,350);
   const {lease_id}=await call("");
@@ -54,6 +56,7 @@ export async function connect(net) {
   };
   const hello=await net.message("READY",3000);
   if(net.ws!==ws)throw Error("Closed");
+  net.self=hello.peer_id;
   net.token=token;
   net.epoch=hello.session_epoch;
   net.heartbeat=setInterval(()=>{if(ws.readyState===1)ws.send('{"type":"HEARTBEAT"}');},5000);

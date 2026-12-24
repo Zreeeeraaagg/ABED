@@ -67,11 +67,27 @@ async def exercise(url):
         for i in range(11):
             res = await observe(cache_state="unknown")
             if i < 10:
-                assert res.json()["peers"] == [
-                    dict(peer_id=h["peer_id"], session_epoch=h["session_epoch"], free=4)
-                ]
+                (peer,) = res.json()["peers"]
+                assert 0 <= peer.pop("age_ms") < 15000
+                assert peer == dict(
+                    peer_id=h["peer_id"],
+                    session_epoch=h["session_epoch"],
+                    free=4,
+                    active=0,
+                    version=v,
+                    consent=True,
+                )
             else:
                 assert res.status_code == 429
+        batch = {
+            "attempts": [
+                dict(attempt_id="trial1", request_id="test", payload=512, success=True)
+            ]
+        }
+        replies = await asyncio.gather(
+            *(c.post("/v1/events/batch", json=batch, headers=auth) for _ in range(16))
+        )
+        assert sum(x.json()["accepted"] for x in replies) == 1
         base = dict(
             peer_id=h["peer_id"],
             session_epoch=h["session_epoch"],

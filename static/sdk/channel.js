@@ -53,6 +53,9 @@ export function serveChannel(net,pc,ch,offer){
     try {
       if(typeof data!=="string"||data.length>256||queue.length>=8)throw Error();
       const {seq,index,lease,version}=JSON.parse(data);
+      if(lease===offer.lease_id && version===m.version && seq===0 && index===-1 && !last){
+        send(pc,ch,"pong");return;
+      }
       if(lease!==offer.lease_id || version!==m.version || seq!==last+1 || seq>4294967295)throw Error();
       chunkLength(m,index);
       last=seq;

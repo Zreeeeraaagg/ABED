@@ -13,7 +13,8 @@ function run(peers,a,signal,credit,progress){
     function retire(p,reason){
       if(!p.live)return;
       p.live=false;
-      p.log.outcome=reason;
+      p.log.outcome=reason==="complete"&&!p.log.bytes?"unused":reason;
+      p.log.active_ms=p.last?p.last-p.began:0;
       p.log.total_ms=performance.now()-p.start;
       clearTimeout(p.timer);
       p.channel.onclose=p.channel.onerror=p.channel.onmessage=null;
@@ -48,6 +49,7 @@ function run(peers,a,signal,credit,progress){
         if(!p)return;
         pending.shift();
         const seq=++p.seq;
+        p.began??=performance.now();
         p.jobs.set(seq,{i,g:a.claim(i),sent:performance.now(),n});
         p.queued+=n;
         p.log.peak=Math.max(p.log.peak,p.jobs.size);
@@ -76,6 +78,7 @@ function run(peers,a,signal,credit,progress){
           if(result!=="accepted")throw Error(result);
           p.jobs.delete(seq);
           p.queued-=job.n;
+          p.last=performance.now();
           p.log.bytes+=job.n;
           p.log.indices.push(index);
           p.rtt=Math.min(p.rtt,elapsed);
@@ -90,23 +93,25 @@ function run(peers,a,signal,credit,progress){
   });
 }
 
-export async function schedule(net,a,peers,owner,signal,credit,progress,until,attempts){
-  const todo=peers.slice(0,3);
+export async function schedule(net,a,peers,owner,signal,credit,progress,until,attempts,parallel=2){
+  const todo=peers.slice(0,parallel+1);
   async function start(peer){
     const start=performance.now();
-    const log={request_id:owner.request_id,peer:peer.peer_id,credit,bytes:0,received:0,peak:0,indices:[]};
+    const log={attempt:crypto.randomUUID(),request_id:owner.request_id,peer:peer.peer_id,credit,bytes:0,received:0,peak:0,indices:[]};
     attempts.push(log);
     try{
-      const link=await net.open(peer,owner.request_id,signal,until);
+      const link=await net.open(peer,owner.request_id,signal,until,log.attempt);
+      log.ping_ms=link.ping_ms;
       log.setup_ms=performance.now()-start;
       log.attempt=link.lease.reservation.attempt_id;
       return {...link,start,log};
-    }catch{
-      log.outcome="setup failed";
+    }catch(err){
+      log.stage=err.stage;
+      log.outcome=signal.aborted?"canceled":err.message==="Tracker 409"?"conflict":"setup failed";
       log.total_ms=performance.now()-start;
     }
   }
-  let count=2;
+  let count=parallel;
   while(todo.length && !signal.aborted && a.committed<a.m.chunks.length && performance.now()<until){
     const ready=(await Promise.all(todo.splice(0,count).map(start))).filter(Boolean);
     count=1;

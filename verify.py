@@ -4,6 +4,7 @@ from pathlib import Path
 import os
 import subprocess
 import sys
+import re
 import time
 
 root = Path(__file__).parent.resolve()
@@ -21,6 +22,7 @@ if day2:
     tasks.append(("edges", ["tests/browser_edges.py"]))
 tasks.append(("automatic", ["tests/automatic.py"]))
 tasks.append(("recovery", ["tests/browser_recovery.py"]))
+tasks.append(("learning", ["tests/learning.py"]))
 if "--extended" in sys.argv:
     tasks.append(("workers", ["tests/workers.py"]))
     tasks.extend(
@@ -40,7 +42,11 @@ for label, command in tasks:
         timeout=600,
     )
     (out / (label + ".txt")).write_text(proc.stdout, encoding="utf-8")
-    if proc.returncode:
+    logged_error = re.search(
+        r"(?m)^(?:Traceback \(most recent call last\)|Exception in callback|ERROR:|WARNING:|.*(?:Runtime|Resource|Deprecation)Warning:)",
+        proc.stdout,
+    )
+    if proc.returncode or logged_error:
         print(proc.stdout)
-        raise SystemExit(proc.returncode)
+        raise SystemExit(proc.returncode or 1)
     print(f"PASS {label} ({time.monotonic() - start:.1f}s)", flush=True)

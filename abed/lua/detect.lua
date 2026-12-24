@@ -22,4 +22,4 @@ end
 redis.call('HSET', KEYS[2], 'state', state, 'below', below, 'epoch', epoch)
 redis.call('PEXPIRE', KEYS[1], 120000)
 redis.call('PEXPIRE', KEYS[2], 120000)
-return {n, state, epoch, now}
+return {n, state, epoch, now, below}
