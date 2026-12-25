@@ -6,7 +6,9 @@ from ipaddress import IPv4Address
 from pathlib import Path
 
 import trustme
-import uvicorn
+import asyncio
+import os
+from ops.campus import main
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 
@@ -40,11 +42,16 @@ print(
     f"Demo URL: https://{args.address}:8443\nPublic certificate for the two devices: {root}",
     flush=True,
 )
-uvicorn.run(
-    "server:app",
-    host=str(args.address),
-    port=8443,
-    ssl_certfile=str(cert),
-    ssl_keyfile=str(key),
-    ws_max_size=32768,
+os.environ.update(
+    ABED_LAN_IP=str(args.address),
+    ABED_LAN_PORT="8443",
+    ABED_CERT=str(cert),
+    ABED_KEY=str(key),
 )
+try:
+    asyncio.run(
+        main(argparse.Namespace(portal_port=8036, dashboard_port=8037, open=True)),
+        loop_factory=asyncio.SelectorEventLoop,
+    )
+except KeyboardInterrupt:
+    pass

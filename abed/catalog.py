@@ -128,6 +128,10 @@ class Catalog:
             self.publish_file("timetable")
         if not self._path("notice").exists():
             self.publish("notice", payload(256 << 10))
+        if os.getenv("ABED_CONCURRENT") == "1":
+            for name, size in (("sample1m", 1 << 20), ("sample8m", 8 << 20)):
+                if not self._path(name).exists():
+                    self.publish(name, payload(size))
 
     def manifest(self, rid):
         try:

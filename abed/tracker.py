@@ -78,6 +78,13 @@ class Tracker:
                     await sub.subscribe(self.prefix + self.worker)
                     async for msg in sub.listen():
                         if msg["type"] == "subscribe":
+                            # Pub/sub and commands use separate pools. A fresh
+                            # subscription alone cannot validate sockets left
+                            # over from the old primary. Retire only idle ones.
+                            await self.db.connection_pool.disconnect(
+                                inuse_connections=False
+                            )
+                            await self.db.ping()
                             self.ready = True
                         elif msg["type"] == "message":
                             target, data = json.loads(msg["data"])
@@ -97,6 +104,22 @@ class Tracker:
                 for rid in ("timetable", "notice", "sample1m", "sample8m"):
                     with suppress(*OFFLINE):
                         await detect(self.db, self.prefix, rid)
+
+    async def leave(self, identity, owner):
+        """Release promptly even when a pooled connection died in a Redis restart.
+
+        The Lua operation checks the full owner and epoch. Replaying it after
+        an ambiguous disconnect cannot remove another session's registration.
+        """
+        for delay in (0, 0.05, 0.15, 0.35, 0.65):
+            if delay:
+                await asyncio.sleep(delay)
+            try:
+                return await self.call("leave", identity, owner)
+            except OFFLINE:
+                continue
+        # If the tracker remains unavailable, the existing lease still expires.
+        return 0
 
     async def call(
         self, op, id="", worker="", version="", peer="", epoch="", lease="", action=""

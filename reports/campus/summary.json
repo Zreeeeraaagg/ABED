@@ -1,0 +1,99 @@
+[
+  {
+    "file": "campus-soak.jsonl",
+    "completed": 686,
+    "modes": {
+      "compare": 229,
+      "step": 115,
+      "burst": 342
+    },
+    "first_completion": "2026-12-24T20:13:43Z",
+    "last_completion": "2026-12-25T01:03:15Z",
+    "trial_seconds": 17405.06,
+    "verified_receivers": 8127,
+    "peer_payload_bytes": 1259339776,
+    "thresholds": [
+      1,
+      5,
+      8,
+      11
+    ],
+    "matched_12_threshold_8": {
+      "runs": 115,
+      "median_direct_response_ms": 3313.32,
+      "median_sdk_response_ms": 662.73,
+      "median_direct_delivery_ms": 3317.29,
+      "median_sdk_delivery_ms": 821.98,
+      "median_peer_delivery_ms": 538.91,
+      "direct_origin_bytes": 3145728,
+      "median_sdk_all_in_bytes": 1572864,
+      "median_peer_bytes": 2097152,
+      "all_in_saving_percent": 50.0,
+      "min_all_in_saving_percent": 50.0,
+      "max_all_in_saving_percent": 50.0
+    }
+  },
+  {
+    "file": "campus-final.jsonl",
+    "completed": 13,
+    "modes": {
+      "compare": 5,
+      "step": 2,
+      "burst": 6
+    },
+    "first_completion": "2026-12-24T20:29:33Z",
+    "last_completion": "2026-12-24T20:34:39Z",
+    "trial_seconds": 339.48,
+    "verified_receivers": 166,
+    "peer_payload_bytes": 24117248,
+    "thresholds": [
+      1,
+      5,
+      8,
+      11
+    ],
+    "matched_12_threshold_8": {
+      "runs": 3,
+      "median_direct_response_ms": 3326.68,
+      "median_sdk_response_ms": 695.74,
+      "median_direct_delivery_ms": 3330.0,
+      "median_sdk_delivery_ms": 870.19,
+      "median_peer_delivery_ms": 604.19,
+      "direct_origin_bytes": 3145728,
+      "median_sdk_all_in_bytes": 1572864,
+      "median_peer_bytes": 2097152,
+      "all_in_saving_percent": 50.0,
+      "min_all_in_saving_percent": 50.0,
+      "max_all_in_saving_percent": 50.0
+    }
+  },
+  {
+    "file": "campus-visible.jsonl",
+    "completed": 1,
+    "modes": {
+      "compare": 1
+    },
+    "first_completion": "2026-12-24T20:19:39Z",
+    "last_completion": "2026-12-24T20:19:39Z",
+    "trial_seconds": 41.88,
+    "verified_receivers": 24,
+    "peer_payload_bytes": 2097152,
+    "thresholds": [
+      8
+    ],
+    "matched_12_threshold_8": {
+      "runs": 1,
+      "median_direct_response_ms": 3308.39,
+      "median_sdk_response_ms": 2474.28,
+      "median_direct_delivery_ms": 3314.93,
+      "median_sdk_delivery_ms": 2770.16,
+      "median_peer_delivery_ms": 2581.46,
+      "direct_origin_bytes": 3145728,
+      "median_sdk_all_in_bytes": 1572864,
+      "median_peer_bytes": 2097152,
+      "all_in_saving_percent": 50.0,
+      "min_all_in_saving_percent": 50.0,
+      "max_all_in_saving_percent": 50.0
+    }
+  }
+]

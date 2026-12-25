@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ABED · Flash crowd dashboard</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/ui/board.css" />
+    <script type="module" src="/ui/board.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="logo" href="#overview"
+          ><svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
+            <path
+              d="M6 23L18 5l12 18H6l12 8 12-8M18 5v26"
+              stroke="currentColor"
+              stroke-width="2"
+              fill="none"
+            />
+            <g fill="currentColor">
+              <circle cx="6" cy="23" r="4" />
+              <circle cx="18" cy="5" r="4" />
+              <circle cx="30" cy="23" r="4" />
+              <circle cx="18" cy="31" r="4" />
+            </g>
+          </svg>
+          ABED</a
+        >
+        <div class="anchors">
+          <a href="#overview">Overview</a><a href="#comparison">Comparison</a><a href="#network">Browsers</a>
+        </div>
+        <div class="right">
+          <a id="portal" target="_blank" rel="noopener">Resource portal ↗</a
+          ><button id="theme" aria-label="Switch color theme">◐</button
+          ><button id="present" aria-pressed="false">⛶ &nbsp; Present</button>
+        </div>
+      </nav>
+    </header>
+    <main id="overview">
+      <div class="heading">
+        <div>
+          <div class="tag"><span id="live">Connecting</span> <span id="clock"></span></div>
+          <h1>Flash crowd dashboard</h1>
+        </div>
+        <div class="settings">
+          <label
+            >Monitoring<select id="focus">
+              <option value="notice">Campus notice</option>
+              <option value="timetable">Class timetable</option>
+              <option value="sample1m">Small sample</option>
+              <option value="sample8m">Large sample</option>
+            </select></label
+          >
+          <label>Threshold<select id="threshold"></select></label>
+          <label>Receivers<select id="count"></select></label>
+          <label
+            >Browsers<select id="visible">
+              <option value="0">Headless</option>
+              <option value="1">Visible</option>
+            </select></label
+          >
+        </div>
+      </div>
+      <div class="actions">
+        <button id="compare" class="primary">▶ &nbsp; Run comparison</button>
+        <button id="burst" class="accent">Trigger flash crowd</button>
+        <button id="step">Start 8 requests</button>
+        <button id="next" class="primary" hidden>Add request 9</button>
+        <button id="stop" disabled>Stop</button><button id="reset">Reset</button>
+        <span class="hint" id="condition">Demo · 256 KiB notice · 512 KiB/s origin</span>
+      </div>
+      <div class="feedback" role="status">
+        <span id="phase">Waiting for measurements</span><span id="error"></span>
+        <div id="milestones" hidden>
+          <span id="detected">Detected</span> → <span id="mitigated">Mitigated</span> →
+          <span id="recovered">Recovered</span>
+        </div>
+      </div>
+      <section class="metrics">
+        <article class="status" id="status">
+          <h3>Detection state</h3>
+          <strong id="mode">Connecting</strong><small id="rule">Waiting for Redis</small>
+        </article>
+        <article>
+          <h3>Active requests</h3>
+          <strong id="active">—</strong><small id="peak">Per resource</small>
+        </article>
+        <article>
+          <h3>Connected browsers</h3>
+          <strong id="browsers">—</strong><small id="peers">Awaiting clients</small>
+        </article>
+        <article>
+          <h3>Offloaded payload</h3>
+          <strong id="saving">—</strong><small id="saved">Verified peer + cache</small>
+        </article>
+      </section>
+      <div class="grid">
+        <section class="card chart" id="demand">
+          <div class="head">
+            <div>
+              <h2>Concurrent requests</h2>
+              <p id="axis">Live · last 60 seconds</p>
+            </div>
+            <button class="expand" aria-label="Expand concurrent requests">⛶</button>
+          </div>
+          <div class="plot"></div>
+          <div class="legend">
+            <span class="cyan">ABED</span><span class="purple">Direct HTTP</span
+            ><span class="amber" id="key">Threshold 8</span>
+          </div>
+        </section>
+        <section class="card chart" id="balance">
+          <div class="head">
+            <div>
+              <h2>Delivery split</h2>
+              <p id="arm">Verified receiver payload</p>
+            </div>
+            <button class="expand" aria-label="Expand delivery split">⛶</button>
+          </div>
+          <div class="ringBox">
+            <div class="ring">
+              <div><b id="verified">0</b> verified</div>
+            </div>
+            <div id="shares"></div>
+          </div>
+          <div class="bottom" id="routing">Waiting for a download</div>
+        </section>
+      </div>
+      <div class="grid">
+        <section class="card" id="comparison">
+          <div class="head">
+            <div>
+              <h2>Performance comparison</h2>
+              <p id="method">Portal activity · select Run comparison for matched trials</p>
+            </div>
+            <button class="expand" aria-label="Expand comparison">⛶</button>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th class="purple">Direct HTTP<small>No SDK or Redis</small></th>
+                  <th class="cyan">ABED<small>SDK + Redis</small></th>
+                  <th>Change</th>
+                </tr>
+              </thead>
+              <tbody id="compareRows"></tbody>
+            </table>
+          </div>
+          <p class="caption" id="seed"></p>
+        </section>
+        <section class="card" id="events">
+          <div class="head">
+            <div>
+              <h2>Event log</h2>
+              <p>Latest first · local server time</p>
+            </div>
+          </div>
+          <ol id="log"></ol>
+        </section>
+      </div>
+      <div class="grid equal">
+        <section class="card chart" id="bytes">
+          <div class="head">
+            <div>
+              <h2>Bandwidth usage</h2>
+              <p id="bandLabel">Cumulative payload per arm · KiB</p>
+            </div>
+            <div class="right">
+              <button id="rate" aria-pressed="false">Rate</button
+              ><button class="expand" aria-label="Expand bandwidth">⛶</button>
+            </div>
+          </div>
+          <div class="plot"></div>
+          <div class="legend">
+            <span class="purple">Origin</span><span class="cyan">Peer</span><span class="blue">Cache</span>
+          </div>
+        </section>
+        <section class="card chart" id="latency">
+          <div class="head">
+            <div>
+              <h2>Delivery latency</h2>
+              <p>Running mean to verified file · ms</p>
+            </div>
+            <button class="expand" aria-label="Expand latency">⛶</button>
+          </div>
+          <div class="plot"></div>
+          <div class="legend"><span class="purple">Direct HTTP</span><span class="cyan">ABED</span></div>
+        </section>
+      </div>
+      <section class="card" id="network">
+        <div class="head">
+          <div>
+            <h2>Browser participation</h2>
+            <p id="netnote">Each row represents one browser session.</p>
+          </div>
+          <button class="expand" aria-label="Expand browser participation">⛶</button>
+        </div>
+        <div id="topology"></div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Session</th>
+                <th>Browser</th>
+                <th>State</th>
+                <th>Delivery</th>
+                <th>Time</th>
+                <th>Served</th>
+                <th>AACE candidates · score</th>
+              </tr>
+            </thead>
+            <tbody id="clients"></tbody>
+          </table>
+        </div>
+        <p class="caption">
+          Candidates appear in selection order. A check marks a sender that supplied verified bytes. AACE
+          considers rate, reliability, freshness, round-trip time, capacity, stability and trend.
+        </p>
+      </section>
+      <details>
+        <summary>How to read the measurements</summary>
+        <p>
+          Choose Run comparison to measure the same file with fresh receiver caches in both arms. Two senders
+          warm up before the ABED arm. The demo shares a 512 KiB/s origin queue across receivers. Portal
+          downloads outside a trial run at normal speed.
+        </p>
+        <p>
+          Only active ABED requests for the selected file count toward Redis detection. A step holds real
+          requests open before releasing transfers. Admission time is excluded from both arms. Response
+          measures time to the first HTTP payload response, accepted peer chunk or local result. Delivery
+          includes integrity checks. Times show the arithmetic mean unless marked p95.
+        </p>
+        <p>
+          Offload counts verified peer and cache bytes. Origin figures count issued object bytes and requests.
+          The all-in figures also include both sender downloads. Control messages and transport overhead are
+          excluded. Delta means change from the direct baseline. An em dash indicates no comparable sample.
+        </p>
+      </details>
+      <footer>ABED &nbsp; / &nbsp; Campus network lab <span id="tracker">Redis · connecting</span></footer>
+    </main>
+  </body>
+</html>

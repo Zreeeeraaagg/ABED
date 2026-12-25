@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Student resources · Northbridge University</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/static/campus/portal.css" />
+    <script type="module" src="/static/campus/portal.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <div class="seal">
+          <svg viewBox="0 0 52 56" aria-hidden="true">
+            <path fill="currentColor" d="M3 3h46v23Q48 43 26 54 4 43 3 26Z" />
+            <g stroke="var(--paper)" fill="none" stroke-width="2">
+              <path d="m10 19 16-10 16 10H10m4 4h24M16 23v10m7-10v14m6-14v14m7-14v10M13 34l13 7 13-7" />
+            </g></svg
+          ><span>Northbridge<small>UNIVERSITY</small></span>
+        </div>
+        <div class="right">
+          <a id="dashboard" hidden target="_blank" rel="noopener">Live dashboard ↗</a
+          ><button class="theme" id="theme" aria-label="Switch color theme">◐</button>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <div class="eyebrow">Student services &nbsp; / &nbsp; Digital library</div>
+          <h1>Campus resources</h1>
+          <p>Download course materials and check how your files are delivered.</p>
+        </div>
+        <svg class="campus" viewBox="0 0 460 200" fill="none" aria-hidden="true">
+          <circle cx="303" cy="91" r="80" fill="var(--sun)" stroke="none" />
+          <g stroke="currentColor" stroke-linejoin="round" stroke-width="1.6">
+            <path
+              d="M24 190h432M78 181h336M114 180V96h94m94 0h96v84M109 96l20-25h78m91 0h88l18 25M200 179v-75h111v75m-119-75 64-37 64 37Zm10 6h108M219 88V58h73v30m-75-30h77l-8-6q-2-29-30-32-28 3-30 32Zm39-38V2m-29 50h59m-45-1q0-26 15-31 15 5 15 31"
+            />
+            <path d="M248 179v-32a8 8 0 0 1 16 0v32M196 174h119m-127 11h135M114 103h84m115 0h84" />
+            <circle cx="256" cy="90" r="6" />
+            <path id="windows" d="M128 136v-16a6 6 0 0 1 12 0v16Zm0 30v-19h12v19Z" />
+            <use href="#windows" x="21" />
+            <use href="#windows" x="42" />
+            <use href="#windows" x="199" />
+            <use href="#windows" x="220" />
+            <use href="#windows" x="241" />
+            <path id="column" d="M210 113h9v58h-9Z" />
+            <use href="#column" x="19" />
+            <use href="#column" x="63" />
+            <use href="#column" x="82" />
+            <path id="tree" d="M83 179v-50m0 34c-28 0-13-68 0-70 13 2 28 70 0 70Zm0-10-7-10m7 4 6-12" />
+            <use href="#tree" x="342" />
+            <use href="#tree" transform="translate(-17 53) scale(.7)" />
+            <path d="m101 36 10 5 10-5m7 10 7 4 7-4m213-21 10 5 10-5" />
+          </g>
+        </svg>
+      </section>
+      <div id="participant" hidden></div>
+      <section class="prefs" id="prefs">
+        <div>
+          <b>Delivery method</b>
+          <p id="explain">Direct download from the university server.</p>
+        </div>
+        <div class="tabs">
+          <button id="direct" aria-pressed="true">Direct HTTP</button
+          ><button id="sdk" aria-pressed="false">ABED + SDK</button>
+        </div>
+      </section>
+      <section class="library">
+        <div class="heading">
+          <h2>Available files</h2>
+          <span id="connection" role="status">Connecting…</span>
+        </div>
+        <div id="files"></div>
+      </section>
+      <section id="receipt" hidden aria-live="polite">
+        <div class="heading">
+          <h2 id="title">Download</h2>
+          <span id="state"></span>
+        </div>
+        <progress value="0" max="100"></progress>
+        <p id="details"></p>
+        <a id="save" hidden>Save verified file ↓</a>
+        <a id="preview" hidden target="_blank" rel="noopener">Preview PDF ↗</a>
+      </section>
+      <footer>
+        <span>Northbridge University · Student services</span
+        ><span>SHA-256 verification on every download</span>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,103 @@
+Started 2026-12-25T00:43:33.003694+00:00
+Running Dependencies
+No broken requirements found.
+PASS Dependencies (0.8s)
+Running Launcher
+Resource site  http://127.0.0.1:8036
+Live dashboard http://127.0.0.1:8037
+Press Ctrl+C here to stop Campus.
+PASS both websites, Redis, real download and live dashboard
+PASS Launcher (5.9s)
+Running Detector and admissions
+test_disconnect_cleanup_retries_transient_pool_failure (test_campus.Accounting.test_disconnect_cleanup_retries_transient_pool_failure) ... ok
+test_latency_and_bytes (test_campus.Accounting.test_latency_and_bytes) ... ok
+test_portal_and_operator (test_campus.Accounting.test_portal_and_operator) ... ok
+test_strict_boundary_and_concurrent_release (test_campus.Accounting.test_strict_boundary_and_concurrent_release) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.490s
+
+OK
+PASS Detector and admissions (4.3s)
+Running Two websites
+Origin · 85 ms · 22,238 bytes · SHA-256 matched
+Local cache · 8 ms · 22,238 bytes · SHA-256 matched
+PASS direct PDF save, SDK samples, warm cache and mobile portal
+PASS themes, layout, presentation and all six enlarged panels
+PASS customized threshold, manual crossing, stop and reset
+PASS automatic burst, dashboard reconnect, rate and volume graphs
+PASS matched trial, detection, AACE, mitigation, recovery and clean console
+PASS Two websites (72.5s)
+Running TLS and WebRTC
+HTTPS portal   https://127.0.0.1:63068
+PASS TLS certificate validation and portal/control separation
+PASS trusted TLS browser portal, secure context, WebRTC across HTTP loopback + HTTPS
+PASS shared Redis detector, attribution and gateway byte balance
+PASS TLS and WebRTC (6.6s)
+Running Cancellation
+PASS stop at launch and clean reset
+PASS stop at prepare and clean reset
+PASS stop at boundary and clean reset
+PASS stop at transfer and clean reset
+PASS stop at cooldown and clean reset
+PASS 28-second auto-advance and post-cancellation recovery
+PASS Cancellation (79.0s)
+Running Live browser clients
+{'round': 1, 'seconds': 16.67, 'transfers': ['Peer · 538 ms · 262,144 bytes · SHA-256 matched', 'Peer · 499 ms · 262,144 bytes · SHA-256 matched'], 'time': '2026-12-25T00:46:44Z'}
+PASS persistent sender and dashboard 1 cycles, 0 renewals, 3 verified files
+PASS Live browser clients (23.7s)
+Running Matched trial
+Opening 12 isolated receivers and two senders 0 normal
+Direct HTTP · 8 open requests at the threshold 0 normal
+Direct HTTP · 9 simultaneous requests 0 normal
+Direct HTTP · releasing the synchronized downloads 0 normal
+Verifying two sender copies and connecting receivers 0 normal
+ABED · 8 open requests at the threshold 8 normal
+ABED · 9 simultaneous requests 9 assisted
+ABED · releasing the synchronized downloads 12 assisted
+Demand has fallen · waiting for automatic recovery 0 assisted
+Run complete · all downloads verified 0 normal
+{"run": 1, "mode": "compare", "count": 12, "threshold": 8, "observed": [[0, "assisted"], [0, "normal"], [1, "assisted"], [2, "assisted"], [3, "assisted"], [4, "assisted"], [8, "normal"], [9, "assisted"], [11, "assisted"], [12, "assisted"]], "final_epoch": 2, "totals": {"direct": {"verified": 12, "failed": 0, "gets": 12, "issued": 3145728, "peer": 0, "origin": 3145728, "cache": 0, "peak": 12, "seedBytes": 0, "seedGets": 0, "contributors": 0, "allocation": {}, "workers": [6, 6], "response": 3321.76, "delivery": 3325.06, "peerTime": null, "p95": 6094.1, "queue": 2772.25}, "sdk": {"verified": 12, "failed": 0, "gets": 4, "issued": 1048576, "peer": 2097152, "origin": 1048576, "cache": 0, "peak": 12, "seedBytes": 524288, "seedGets": 2, "contributors": 2, "allocation": {"Sender A": 1048576, "Sender B": 1048576}, "workers": [2, 2], "response": 674.23, "delivery": 835.14, "peerTime": 537.59, "p95": 2196.1, "queue": 765.25}}, "elapsed": 32.67, "utc": "2026-12-25T00:47:22Z"}
+Campus PASS · 1 trials
+PASS Matched trial (36.8s)
+Running Regression
+Running tests
+PASS tests (28.7s)
+Running legacy
+PASS legacy (5.7s)
+Running comparison
+PASS comparison (6.6s)
+Running workload
+PASS workload (0.2s)
+Running browser
+PASS browser (14.8s)
+Running edges
+PASS edges (5.7s)
+Running automatic
+PASS automatic (6.3s)
+Running recovery
+PASS recovery (16.8s)
+Running learning
+PASS learning (5.3s)
+Running kit
+PASS kit (1.2s)
+Running gateway
+PASS gateway (32.3s)
+Running live-demo
+PASS live-demo (41.8s)
+Running compare-demo
+PASS compare-demo (12.7s)
+Running workers
+PASS workers (395.1s)
+Running sweep
+PASS sweep (26.9s)
+Running limits
+PASS limits (26.9s)
+Running launcher
+PASS launcher (51.8s)
+Running surge
+PASS surge (84.1s)
+Running report
+PASS report (0.2s)
+PASS Regression (763.3s)
+All 9 checks passed at 2026-12-25T01:00:05.875329+00:00

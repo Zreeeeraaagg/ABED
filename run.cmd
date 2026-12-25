@@ -8,5 +8,8 @@ if not exist "%PY%" (
  pause
  exit /b 1
 )
-"%PY%" -m ops.stack
-if errorlevel 1 pause
+set "PYTHONUTF8=1"
+"%PY%" -B -m ops.campus --open %*
+set "RESULT=%ERRORLEVEL%"
+if not "%RESULT%"=="0" if /i not "%~1"=="--check" pause
+exit /b %RESULT%

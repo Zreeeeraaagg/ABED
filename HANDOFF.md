@@ -1,79 +1,56 @@
-# ABED · Release handoff
+# ABED Campus · final review guide
 
-[Evaluation and figures](docs/evaluation/README.md) · [Setup](README.md#setup-on-windows) · [Deployment](ops/README.md)
+[Launch and installation](README.md) · [Measured dashboard](reports/campus/results.png) · [Presentation preview](reports/campus/presentation.png) · [Engineering log](PROGRESS.md)
 
-## 1 · Start here
-
-Follow the Windows setup in the README first. From the repository root, start the gateway, two application workers and a private Redis instance.
+## Start the two sites
 
 ~~~powershell
+Set-Location -LiteralPath 'C:\Users\recov\Documents\ChatGPT\Project ABED\Campus'
 .\run.cmd
 ~~~
 
-Leave the console running and open the [flash crowd monitor](http://127.0.0.1:8036/static/demo.html) in Edge or Chrome. Stop the launcher with Ctrl+C.
+The launcher starts a disposable Redis instance, two Uvicorn workers, the portal on [8036](http://127.0.0.1:8036/) and the local operator dashboard on [8037](http://127.0.0.1:8037/). Keep the command window open. Use Ctrl+C there when finished.
 
-For an automated rehearsal, use this command from the repository root. It starts a temporary HTTPS cluster with a browser-specific certificate pin, writes a recording and updates screenshots and the trace under reports/day06/. This does not change OS trust settings.
+## Results from this laptop
 
-~~~powershell
-.\.venv\Scripts\python.exe demo.py --headless --record
-~~~
+The [endurance log](reports/campus-soak.jsonl) covers 686 trials in roughly 4 hours 50 minutes, including 229 comparisons, 115 stepped demonstrations and 342 automatic bursts. All 8,127 receiver downloads verified. The table summarizes only the 115 headless comparisons with threshold 8, 12 receivers and a shared 512 KiB/s origin limit. Time entries are medians of the per-run means, rounded to milliseconds.
 
-## 2 · Give the live demonstration
+| Metric | Direct HTTP | ABED |
+| --- | ---: | ---: |
+| Response | 3,313 ms | 663 ms |
+| Verified delivery | 3,317 ms | 822 ms |
+| Delivery on peer-served requests | N/A | 539 ms |
+| Receiver payload from peers | 0 MiB | 2 MiB |
+| All-in origin payload | 3 MiB | 1.5 MiB |
 
-1. Keep the flash monitor in the foreground. Close other tabs generating notice traffic. The button waits for a quiet start. Select **Run live demo** once. This temporarily enables a verified seed and four receivers in this browser.
-2. A real 256 KiB notice arrives from HTTP. The second request hits local memory and adds no asset GET. The activity chart shows the last minute of samples. Its vertical axis is distinct requests in the preceding ten seconds.
-3. The generator schedules 24 cold requests at 250 ms intervals. The server counts unique loads including the two warm-up calls. At **8 in 10 seconds**, the mode epoch increases and **Flash detected** records the observed count. The **Mitigation active** badge requires verified peer bytes. Watch the peer bar rise while the quiet timetable stays normal.
-4. The seed withdraws after the surge. Watch the sender count drop and **Flash · HTTP fallback** appear. The next file must pass hash verification from the origin. The detector stays assisted until demand is at most three for 15 continuous seconds. A timer shows the remaining hold. Nothing needs to be reset.
-5. Show **Normal**, 27 verified loads and zero senders. Both recorded runs detected at 3.77 s, showed mitigation at 4.03 s, switched to fallback at about 10 s and finished around 34 s. Each delivered 19 peer copies, 7 origin copies and 1 cache hit. Times and source counts can vary. Select **Run again** to repeat. **Stop** cancels and withdraws the temporary sessions.
-6. Open [Compare senders](http://127.0.0.1:8036/static/compare.html). Run AACE with probing. The two temporary senders trade 1 ms and 8 ms read delays after wave six. The chart shows the actual selected peer for all 12 transfers. The table identifies the winning score, alternatives, normalized features, outcome and update. Repeat with Random or First available. The demonstration deliberately controls the per-chunk read delay. The paired research pilot separately delayed each outgoing binary message.
-7. In the [resource lab](http://127.0.0.1:8036/), load the timetable twice to show HTTP then cache. Enable sharing and load the same resource in a fresh browser profile with sharing on and **Diagnostic · force peer**. Check the source and selection inspector. Disable sharing to withdraw. Use **Export JSONL** to inspect local history. The chunked origin and legacy one-credit modes remain available as controls.
-8. **Rollback** by disabling sharing and selecting **Origin · single GET**. Load again and show the new HTTP GET. Resource verification remains enabled. For a clean restart, stop the launcher, restart it and use a fresh browser profile. Browser cache may survive a server restart.
+The 50% origin saving includes sender setup. Running visible windows adds rendering overhead. The separate [visible test](reports/campus-visible.jsonl) took 2,770 ms for ABED mean delivery, with the same origin saving. These are controlled measurements on one machine, not general network performance guarantees.
 
-If a new run is blocked, stop other notice loads and wait for the rolling window and cooldown. “Tracker offline” disables the generator while the resource lab can still use HTTP. A browser without WebRTC can demonstrate cache and HTTP only. The demo fails visibly if real verified peer delivery never occurs.
+The long run began during development. The [additional 13 trials](reports/campus-final.jsonl) include worker accounting and observed detector states. A [persistent dashboard test](reports/campus-persistent.jsonl) kept one sender across 50 rounds and four signaling renewals. The [final validation log](reports/campus/extended.txt) covers nine passing groups and the full regression run, including 28 unit tests. A transient cleanup failure after Redis restart led to a pool-readiness fix and bounded owner-checked cleanup retries. Twenty additional restart cycles passed. See the [engineering log](PROGRESS.md) for the sequence.
 
-## 3 · What changed and how it was tested
+## Rehearsal in three minutes
 
-- **Day 5.** The SDK measures setup, RTT and active verified goodput. It filters ineligible candidates, ranks up to 16, keeps a bounded two-minute history, reserves slots and reacts to rejection. Reliability updates once per attempt. Cancellations and conflicts are neutral. HTTP rescue does not repair the failed sender's score. The inspector and signed deduplicated telemetry connect the ranking to actual delivery. The pilot concurrently exercised four receivers in each of 180 policy cells. All 8,640 transfers verified. The four-policy rule selected probe for stable links. The two ablations were diagnostic only. Random had lower mean latency under reversal and unpredictable delay.
-- **Day 6.** The gateway serves the integrated application and relays WebSockets between isolated workers. The live monitor reads the same detector that controls delivery. The launcher, fault injection, stress and evaluation harnesses use disposable services. A fixed schedule, seed policy, build hashes, and separate browser, gateway and server records support the comparison.
-- **Fixes verified.** Catalog access now serializes replacement and open on Windows. Fresh pilot browser processes isolate connections. The gateway retries failed connects on a surviving worker without replaying uncertain POSTs. Redis shutdown during a timed write, stale holder expiry, temporary tracker loss, reconnect and rollback are tested. The Windows gateway uses a selector loop and retires idle upstream sockets before the workers. The live status consumes the decision response immediately and rejects older polls. A logged exception fails regression even if a process exits successfully.
-- **Functional tests.** Day 5 passed 22 unit tests and ten groups. Day 6 passed 24 unit tests and all 19 extended groups, including five scoring-kit controls, browser cache races, damaged chunks, sparse repair, saturation, two senders, cancellation, multi-worker failures, demo cancellation, three stress cycles and rollback. Chromium and Firefox passed idle handoff. WebKit passed HTTP/cache without WebRTC. The 18-setting sweep, 15 idle intervals and 320/390/1280 px application checks are recorded under reports. The review page also passed a playback and link check.
-- **Stress.** Each of three cycles submitted 512 observations with 128 unique IDs. The first cycle also counted the two seed loads. All 24 simultaneous-wave downloads used verified peer bytes. Recovery took 25.64–26.30 s from the start of the waves. Run the extended suite to generate the stress timeline in reports/day06/stress.json.
+1. **Show a real file.** In the university portal leave Direct HTTP selected. Download the class timetable. Show the SHA-256 result and click Preview PDF or Save verified file. The other three files are synthetic transfer samples. No ABED delivery SDK is imported on a fresh direct-only visit.
+2. **Show a cache hit.** Select ABED + SDK. Download Campus notice twice in this tab. The first retrieval populates the verified cache. The second can show Local cache, with no extra origin object GET. Selecting Direct HTTP stops sharing. Caches are local to each profile. A direct download bypasses the SDK even when a previous ABED copy exists.
+3. **Set the stage.** Switch to the dashboard. Click Reset. Use threshold 8, 12 receivers and Headless. Press Present. Enlarge any graph with its expand icon. Close it with Close ×. Exit presentation with the top button or Escape. Either site has a theme switch.
+4. **Demonstrate the exact boundary.** Click Start 8 requests. Wait for At threshold. Eight requests are open for the same notice and the Redis state is still normal. Click Add request 9. After 28 seconds the demonstration advances automatically if left alone. Watch Flash crowd detected, then the final three receivers. In one-click mode Trigger flash crowd performs the entire progression automatically.
+5. **Explain delivery.** The service releases the transfers together. Redis tracks active loads and free peer capacity. AACE ranks eligible senders. When verified peer data arrives, the mitigation milestone lights up. Scroll to Browser participation. Read a receiver row, the candidates in rank order, and the check on the sender that supplied verified bytes. Scores are unitless and include the exploration policy. A high score does not guarantee a reservation. Each sender has four concurrent slots. Missing chunks go to the origin.
+6. **Show recovery.** The detector remains assisted during the cooldown. With the default settings, at most three active requests must persist for 15 continuous seconds. If demand rises above three, the timer clears. The cooldown may begin while the last files are downloading. Wait for normal and Run complete. The event log and milestones retain the crossing, verified mitigation and recovery. Stop cancels the cohort. Reset clears the notice view for a fresh run.
+7. **Compare the two arms.** Press Run comparison. It runs Direct HTTP first with the ABED SDK and Redis coordination bypassed, then the complete ABED path. Give it about 35–60 seconds on this laptop. Point to the purple direct curve and teal ABED curve, the threshold line, worker GET counts, verified split, mean response, delivery, p95, peer delivery, success rate and all-in origin bytes. Use Rate under Bandwidth usage to view approximate one-second payload rates. Explain variability using the actual table on screen.
+8. **Show the browsers if useful.** Change Headless to Visible and run a burst. Switch back to the operator tab if a client takes focus. A receiver is one isolated browser context, not a separate physical computer. The two sender sessions are additional, so 12 receivers plus two senders plus one open portal tab can read as 15 connected browsers. The dashboard itself is excluded. The count falls as contexts exit. Closed rows remain available for review.
 
-## 4 · Results and limitations
+## What the measurements prove
 
-The primary comparison ran 30 pairs with 155 arrivals per arm, two seed contexts, four receivers and a serialized 1 MiB/s origin. Automated trials pin the lab certificate only for the child browser. Synthetic calls force cache misses, keep receivers from becoming seeds and bypass merging. Normal operation retains cache and coalescing.
+- The detector counts overlapping application downloads per resource, from admission to the completion receipt or disconnect. Each admitted load gets one expiring Redis entry. Retries, individual chunks, browser tabs and seed warm-up do not increment that count. The direct arm is counted separately by the gateway. The chart shows both arms, and only the teal ABED series drives the Redis transition.
+- The step control keeps actual portal admission requests pending. This makes the eighth and ninth requests observable on a fast loopback network. No code injects a detected state. The Redis script enters assisted mode strictly above the configured threshold. Its recovery limit is the smaller of three and half the threshold rounded down.
+- Both arms fetch the same 256 KiB notice through a shared FIFO origin queue limited to 512 KiB/s during the demonstration. The limit is a controlled experimental condition. Ordinary user downloads are unshaped. The simulated clients run sequential arms, on the same computer, in separate browser contexts. The ABED receivers bypass cache and never advertise, keeping the set of source peers controlled. Two real sender downloads warm up the peer side before the ABED arm.
+- Response measures time from admission release to the first observed payload response, accepted peer chunk or cache result. Delivery ends after verification and applicable SDK work. The comparison excludes the deliberate staging wait and sender setup time. Mean peer delivery covers complete verified requests with a peer contribution. p95 uses nearest rank. Bandwidth reports file payload only. Rates derive from changes in issued origin and verified peer/cache bytes, so verification can cause visible bursts. CPU, metadata, signaling and transport overhead are outside the byte ledger.
+- Receiver offload is (peer bytes + cache bytes) / verified receiver bytes. All-in savings compare direct origin bytes with ABED receiver origin bytes plus sender setup. For example, if eight of twelve 256 KiB files arrive from peers, the offloaded payload is 66.7%. The origin still sends four receiver files and both seed copies, giving 50% all-in savings. The actual mix may change. Small trials can cost more than the baseline.
+- AACE considers throughput, reliability, freshness, RTT, spare capacity, stability and trend. Fresh profiles begin without individual transfer history. A cold demo demonstrates selection, capacity and fallback, not convergence. The comparison measures the combined effect of Redis coordination and the SDK under this workload. It cannot attribute the improvement to either independently.
 
-| Measure | Whole HTTP | Assisted |
-|---|---:|---:|
-| Verified by deadline | 4,649 / 4,650 | 4,650 / 4,650 |
-| Verified burst loads | 3,600 / 3,600 | 3,600 / 3,600 |
-| Burst payload before seed charge | 900 MiB | 22.5 MiB |
-| Burst origin GETs before seed charge | 3,600 | 90 |
-| Overall scheduled-to-frame p95 among successes | 993.4 ms | 326.5 ms |
-| Overall invocation-to-frame p95 among successes | 981.4 ms | 309.5 ms |
-| Overall decision p95 among observed controls | 8.1 ms | 6.9 ms |
+## Operator notes
 
-Charging both warm-up fetches in every assisted arm reduces the burst savings from **97.50% to 95.83%**. The hot median paired p95 ratio was 0.381 with a one-sided 95% upper bound of 0.416, below 1.10. These are paired estimates, distinct from pooled percentiles. See [scorecard](docs/evaluation/scorecard.json) and [cross-check](docs/evaluation/crosscheck.json).
-
-**Retained deadline misses.** Whole HTTP had one timeout outside the burst, with all 262,144 issued bytes still charged. The separate reversal challenge had 17 assisted deadline misses after an observed 13.35 s gap. Dispatch lag reached 13.39 s before the scheduled reversal. The precise cause is unproven. All three [HTTP](docs/evaluation/whole-replays.json) and three [reversal](docs/evaluation/reversal-replays.json) replays verified 155/155 each, including all affected arrivals. None of the six timing monitors observed a pause above 250 ms. No original result was replaced. The extra reversal effect remains inconclusive. The other five extra profiles and smoke verified every request. With unthrottled HTTP the single-pair p95 favored HTTP, 74.4 ms versus 257.9 ms. Cold start produced no peer savings.
-
-**Deployment boundary.** The measured results apply to this Windows host. No Docker engine, physical mobile Safari, campus Wi-Fi pair or independent human sign-off was available. The Linux amd64 lock resolved in dry-run mode and the Compose configuration validated. Container startup remains untested. Keep the gateway on loopback for this demo. For an approved LAN trial use [deployment instructions](ops/README.md) with a trusted hostname, private Redis and no exposed worker ports.
-
-## 5 · Reproduce the checks
-
-Run from the repository root after setup. The extended suite starts disposable local services. The final command runs the sustained test for at least 4 hours and 15 minutes.
-
-~~~powershell
-$py = ".\.venv\Scripts\python.exe"
-& $py verify.py --extended
-& $py tools/check_ui.py
-& $py tests/endurance.py --seconds 15300
-~~~
-
-See [benchmark instructions](README.md#reproduce) for the full scheduled trial. Each measured arm has its own browser and tracker state. Keep challenge profiles and diagnostic replays separate from the primary results.
-
-## Sustained test · Pass
-
-The HTTPS stress run lasted 4.26 hours. Its 295 complete burst cycles included 7,965 verified load results. A separate timetable request followed each cycle. The long-lived holder renewed 4 times and supplied 295 of 295 timetable checks through WebRTC. All 8,261 terminal records, including the seed, had unique request IDs and successful outcomes. Origin, gateway and browser byte totals agreed across 2,066 asset GETs. Final state had zero active sessions, zero busy slots and no browser exceptions. After forced collection, event listeners ranged from 16 to 16 and heap usage from 2.30 to 2.77 MiB. These measurements bound this test run only.
-
-[Endurance summary](docs/evaluation/endurance.json)
+- For ordinary downloads after a trial, click Reset to release the held results and monitor the portal again. The reset does not erase the browser cache. Change Monitoring to inspect another file. The generated demo always uses Campus notice.
+- With no portal visitors and no running trial, the browser count should return to zero. Sender counts distinguish current WebRTC links and unique suppliers that contributed verified data.
+- Keep other traffic low when capturing times. Use the same receiver count and threshold across repetitions. No fixed latency improvement is asserted.
+- Visible mode needs Chromium or Edge. If a managed browser closes mid-run, choose Stop if needed, Reset and start again. If Redis is offline, controls are disabled until the tracker reconnects. Ordinary direct downloads can continue. A lost dashboard connection reconnects to the running trial.
+- The firewall, local certificate, Wi-Fi client isolation and device browser permissions determine physical LAN reachability. See [Wi-Fi setup](README.md#optional-wi-fi-portal). The LAN test uses two browser origins with a private test certificate on one host. It does not certify a particular router or phone.

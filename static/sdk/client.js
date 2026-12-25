@@ -99,6 +99,7 @@ export class Delivery {
     const net = new PeerNetwork(manifest, () => this.#cache.peek(manifest),
       text => { if (this.#net === net) this.status(text); });
     this.#net = net;
+    net.onLink = (...args) => this.onLink?.(...args);
     try { await net.join(); }
     catch (err) {
       if (net === this.#net) this.leave();
@@ -111,11 +112,12 @@ export class Delivery {
     this.#net = null;
   }
 
-  async load(rid, {policy="auto", consent=false, signal, progress, manual=false, credit=4, deadlineMs, selector=this.selector, parallel=manual?2:1, trial=null} = {}) {
+  async load(rid, {policy="auto", consent=false, signal, progress, manual=false, credit=4, deadlineMs, selector=this.selector, parallel=manual?2:1, trial=null, requestId} = {}) {
     if (![1,4,8].includes(credit) || !["auto","whole","chunks"].includes(policy) || (deadlineMs!==undefined && (!Number.isFinite(deadlineMs) || deadlineMs <= 0)))
       throw TypeError("Invalid policy or deadline");
     const event = this.events.start(rid, policy);
     if(![1,2].includes(parallel))throw Error("Invalid sender limit");
+    if(requestId)event.request_id=requestId;
     if(trial)event.request_id=trial.id;
     const local = new AbortController();
     const cancel = () => local.abort(new DOMException("Delivery canceled","AbortError"));
@@ -233,14 +235,15 @@ export class Delivery {
       }
       try{this.onRanking?.(choice);}catch{}
     };
-    const until=owner.scheduled_ms+750;
+    const until=owner.scheduled_ms+(trial?.setupMs??750);
     try {
       if (auto && net && net === this.#net) {
         try {
           const result=control=await decision;
           signal.throwIfAborted();
           if(manual || result.mode==="assisted"){
-            choice=rank(result.peers,this.history,selector,{version:m.version,self:net.self,random:this.random});
+            const candidates=trial?.peers?result.peers.filter(p=>trial.peers.includes(p.peer_id)):result.peers;
+            choice=rank(candidates,this.history,selector,{version:m.version,self:net.self,random:this.random});
             await schedule(net,assembled,choice.rows.map(r=>r.p),owner,
               AbortSignal.any([signal,AbortSignal.timeout(m.size>1048576?45000:10000)]),
               manual==="legacy"?1:credit,notify,until,attempts,parallel);

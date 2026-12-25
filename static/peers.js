@@ -145,7 +145,12 @@ export class PeerNetwork {
       const stamp=performance.now();
       await waitFor(channel,"message",500,e=>e.data==="pong",abort.signal,()=>
         channel.send(JSON.stringify({seq:0,index:-1,lease:lease.lease_id,version:this.manifest.version})));
-      return {pc,channel,lease,ping_ms:performance.now()-stamp,close:()=>{die();return lease.release();}};
+      this.onLink?.(peer.peer_id,true);
+      return {pc,channel,lease,ping_ms:performance.now()-stamp,close:()=>{
+        this.onLink?.(peer.peer_id,false);
+        die();
+        return lease.release();
+      }};
     }catch(error){
       die();
       lease?.release();

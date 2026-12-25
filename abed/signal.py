@@ -279,8 +279,7 @@ def install(app, t, catalog):
             if task:
                 t.local.pop(i, None)
                 task.cancel()
+                await t.leave(i, owner)
                 await asyncio.gather(task, return_exceptions=True)
-                with suppress(*OFFLINE):
-                    await t.call("leave", i, owner)
             with suppress(RuntimeError, WebSocketDisconnect, OSError):
                 await ws.close(1008)

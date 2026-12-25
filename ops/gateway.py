@@ -20,7 +20,7 @@ from aiohttp import (
 )
 
 
-def gateway(backends, rate=0, events=None):
+def gateway(backends, rate=0, events=None, campus=None):
     app = web.Application(client_max_size=32768)
     if not backends:
         raise ValueError("No workers")
@@ -30,6 +30,8 @@ def gateway(backends, rate=0, events=None):
     retry_at = [0.0] * len(backends)
     traffic = {"bytes": 0, "gets": 0, "socket_enrollments": [0] * len(backends)}
     socket_cycle = itertools.cycle(range(len(backends)))
+    if campus:
+        campus.mount(app)
 
     async def setup(app):
         nonlocal session
@@ -138,20 +140,26 @@ def gateway(backends, rate=0, events=None):
                     206,
                 ):
                     start = time.monotonic()
-                    if rate:
+                    request_id = req.headers.get("x-abed-request-id")
+                    limit = campus.rate_for(request_id) if campus else rate
+                    if limit:
                         if pending >= 32:
                             raise web.HTTPServiceUnavailable()
                         pending += 1
                         try:
                             async with lock:
+                                if campus and not campus.rate_for(request_id):
+                                    raise web.HTTPGone()
                                 queued = time.monotonic() - start
-                                await asyncio.sleep(len(data) / rate)
+                                await asyncio.sleep(len(data) / limit)
                         finally:
                             pending -= 1
                     else:
                         queued = 0
                     traffic["bytes"] += len(data)
                     traffic["gets"] += 1
+                    if campus:
+                        campus.charge(request_id, len(data), queued, worker)
                     if events:
                         with Path(events).open("a") as f:
                             print(
